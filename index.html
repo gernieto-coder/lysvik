@@ -192,6 +192,18 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;paddin
 .opts{display:flex;flex-direction:column;gap:8px}
 .opts button{background:var(--card);border:2px solid var(--line);border-radius:16px;padding:12px 14px;font-weight:800;font-size:16px;text-align:left;box-shadow:0 4px 0 rgba(0,0,0,.35)}
 .opts button:active{transform:translateY(2px)}
+.opts.row{flex-direction:row}
+.opts.row button{flex:1;text-align:center;font-size:19px;padding:12px 6px}
+.opts button.good{border-color:var(--ok);background:rgba(93,255,176,.16)}
+.opts button[disabled]{pointer-events:none}
+#stage .opts+.btn.ghost{margin-top:10px}
+.test-cta{display:flex;gap:12px;align-items:center;width:100%;text-align:left;margin:10px 0;border-color:rgba(93,255,176,.45)}
+.test-cta .e{font-size:34px}
+.test-cta b{display:block;font-weight:900}
+.test-cta small{color:var(--mut);font-size:13px}
+.place-res{display:flex;flex-direction:column;gap:6px;margin:12px 0;text-align:left}
+.place-res div{display:flex;justify-content:space-between;gap:8px;background:var(--card2);border-radius:12px;padding:8px 10px;font-size:14px}
+.place-res b{color:var(--aur);white-space:nowrap}
 .opts button.nope{border-color:var(--bad);opacity:.5;text-decoration:line-through;box-shadow:none}
 .chat+.sh-tip{margin:0 0 8px}
 /* ordbok */

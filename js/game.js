@@ -20,7 +20,7 @@ function h(tag, props, ...kids) {
 
 /* ---------- estado ---------- */
 const KEY = 'lysvik-v1';
-const DEF = { lys: 0, words: {}, games: {}, streak: 0, lastDay: '', sound: true, slow: false, intro: false };
+const DEF = { lys: 0, words: {}, games: {}, streak: 0, lastDay: '', sound: true, slow: false, intro: false, placed: false, askedTest: false, open: {} };
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -111,6 +111,7 @@ function sfx(kind) {
 const N1 = ['null','en','to','tre','fire','fem','seks','sju','åtte','ni','ti','elleve','tolv','tretten','fjorten','femten','seksten','sytten','atten','nitten'];
 const N10 = ['','','tjue','tretti','førti','femti','seksti','sytti','åtti','nitti'];
 function numNo(n) {
+  if (n >= 1000) { const th = Math.floor(n / 1000), r = n % 1000; return (th === 1 ? 'tusen' : N1[th] + ' tusen') + (r ? (r < 100 ? ' og ' : ' ') + numNo(r).replace(/^hundre/, 'ett hundre') : ''); }
   if (n < 20) return N1[n];
   if (n < 100) return N10[Math.floor(n / 10)] + (n % 10 ? N1[n % 10] : '');
   const hd = Math.floor(n / 100), r = n % 100;
@@ -124,6 +125,13 @@ function tidNo(hh, m) {
 const tidHint = m => ({ 0: 'hora en punto', 5: '«over» = pasadas', 10: '«over» = pasadas', 15: '«kvart over» = y cuarto',
   20: '«ti på halv fire» = 10 min ANTES de las 3:30', 25: '«fem på halv fire» = 5 min ANTES de las 3:30', 30: '¡Ojo! «halv fire» = 3:30 (media hora PARA las cuatro)',
   35: '«fem over halv fire» = 5 min DESPUÉS de las 3:30', 40: '«ti over halv fire» = 10 min DESPUÉS de las 3:30', 45: '«kvart på» = menos cuarto', 50: '«på» = para / menos', 55: '«på» = para / menos' })[m];
+
+/* plural: dos formas equivocadas pero creíbles */
+function plWrong(w, mode) {
+  const e = w.no.endsWith('e'), right = w[mode];
+  const c = mode === 'pl' ? [e ? w.no + 'r' : w.no + 'er', w.no, w.no + 'e'] : [e ? w.no + 'ne' : w.no + 'ene', w.no + 'a', w.pl + 'ne', w.def + 'e'];
+  return [...new Set(c)].filter(x => x !== right).slice(0, 2);
+}
 
 /* ---------- UI común ---------- */
 let roundId = 0, timers = [];
@@ -170,16 +178,16 @@ const ORDER = ['kafe', 'fiske', 'post', 'troll', 'prat', 'buss', 'klaer'];
 GAMES.kafe = {
   e: '☕', no: 'Kafeen', es: 'Escuchar pedidos · comida · números', who: '👩‍🍳', need: 0, n: 4, pts: 4,
   how: 'Kari te deja a cargo del café. Escuchá lo que pide cada cliente, armá la bandeja y después cobrá: tecleá en la caja el precio que oís.',
-  lv: ['Pedidos cortos, precios redondos', 'Pedidos más largos, primero solo de oído', 'Clientes que cambian de idea y precios de 3 cifras'],
+  lv: ['Pedidos cortos, precios redondos', 'Pedidos más largos, primero solo de oído', 'Clientes que cambian de idea y precios de 3 cifras', 'B1 · Pedidos grandes para el dugnad: cambios de idea y precios de 4 cifras'],
   task(ctx, done) {
     const lvl = ctx.lvl, st = stage();
     const menu = wpick(CAFE, x => x.g + ' ' + x.sg, 8);
-    const order = sample(menu, lvl === 1 ? rnd(1, 2) : rnd(2, 3)).map(it => ({ it, q: lvl === 1 ? (Math.random() < .65 ? 1 : 2) : rnd(1, 3) }));
+    const order = sample(menu, lvl === 1 ? rnd(1, 2) : lvl === 4 ? 3 : rnd(2, 3)).map(it => ({ it, q: lvl === 1 ? (Math.random() < .65 ? 1 : 2) : rnd(1, 3) }));
     const fmt = o => o.q === 1 ? o.it.g + ' ' + o.it.sg : numNo(o.q) + ' ' + o.it.pl;
     const list = a => a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1];
     const items = list(order.map(fmt));
     let txt = pick(CAFE_ORDERS).replace('{x}', items);
-    if (lvl === 3 && Math.random() < .45) {
+    if (lvl >= 3 && Math.random() < (lvl === 3 ? .45 : .7)) {
       const decoy = pick(menu.filter(m => !order.some(o => o.it === m)));
       txt = 'Hei! Jeg vil gjerne ha ' + decoy.g + ' ' + decoy.sg + ' … nei, vent! Jeg tar heller ' + items + ', takk.';
     }
@@ -205,14 +213,14 @@ GAMES.kafe = {
       else { toast('Ikke helt … hør en gang til! 👂'); say(txt); }
     }
     function pay() {
-      const price = lvl === 1 ? rnd(4, 19) * 5 : lvl === 2 ? rnd(21, 199) : rnd(101, 999);
+      const price = lvl === 1 ? rnd(4, 19) * 5 : lvl === 2 ? rnd(21, 199) : lvl === 3 ? rnd(101, 999) : rnd(1050, 4999);
       const ptxt = pick(['Det blir {n} kroner.', 'Det koster {n} kroner.', '{N} kroner, takk!']).replace('{n}', numNo(price)).replace('{N}', numNo(price).replace(/^./, c => c.toUpperCase()));
       const st2 = stage(); let val = '', t2 = 0;
-      const b2 = bubble('👩‍🍳', ptxt, { hidden: lvl >= 2, peek: [['kroner', 'coronas'], ['tjue · tretti · førti · femti', '20 · 30 · 40 · 50'], ['seksti · sytti · åtti · nitti', '60 · 70 · 80 · 90'], ['hundre', '100']] });
+      const b2 = bubble('👩‍🍳', ptxt, { hidden: lvl >= 2, peek: [['kroner', 'coronas'], ['tjue · tretti · førti · femti', '20 · 30 · 40 · 50'], ['seksti · sytti · åtti · nitti', '60 · 70 · 80 · 90'], ['hundre', '100'], ['tusen', '1000']] });
       const till = h('div', { class: 'till' }, '— kr');
       const upd = () => till.textContent = (val || '—') + ' kr';
       const keys = h('div', { class: 'keys' }, ['1','2','3','4','5','6','7','8','9','⌫','0','OK'].map(k => h('button', { class: k === 'OK' ? 'okk' : '', onclick: () => {
-        if (k === '⌫') val = val.slice(0, -1); else if (k === 'OK') return ok2(); else if (val.length < 3) { val += k; sfx('tap'); }
+        if (k === '⌫') val = val.slice(0, -1); else if (k === 'OK') return ok2(); else if (val.length < 4) { val += k; sfx('tap'); }
         upd();
       } }, k)));
       st2.append(h('div', { class: 'task' }, 'Kassa · tecleá el precio en la caja'), b2, till, keys);
@@ -227,34 +235,42 @@ GAMES.kafe = {
 
 /* 2. Fiske */
 GAMES.fiske = {
-  e: '🎣', no: 'Brygga', es: 'Género en / ei / et · forma definida', who: '🧔', need: 0, n: 8, pts: 2,
+  e: '🎣', no: 'Brygga', es: 'Género en / ei / et · forma definida · plural', who: '🧔', need: 0, n: 8, pts: 2,
   how: 'Lars pesca palabras. Antes de que el pez se escape, tirálo al balde correcto: EN, EI o ET. (En bokmål las palabras «ei» también aceptan «en», pero si acertás «ei» sos un crack.)',
-  lv: ['Género, peces tranquilos', 'Más rápido + forma definida (bilen, boka, huset)', 'Peces veloces y más formas definidas'],
+  lv: ['Género, peces tranquilos', 'Más rápido + forma definida (bilen, boka, huset)', 'Peces veloces y más formas definidas', 'B1 · Plural: biler, bøker, barna, hendene… ¡con los irregulares!'],
   task(ctx, done) {
     const lvl = ctx.lvl, st = stage();
     if (!ctx.q) ctx.q = wpick(NOUNS, x => x.g + ' ' + x.no, ctx.n);
     const w = ctx.q[ctx.i] || pick(NOUNS);
-    const defMode = lvl >= 2 && Math.random() < (lvl === 2 ? .4 : .6);
+    const plMode = lvl === 4 && w.pl && Math.random() < .75 ? pick(['pl', 'dpl']) : null;
+    const defMode = !plMode && lvl >= 2 && Math.random() < (lvl === 2 ? .4 : .6);
     const e = w.no.endsWith('e'), stem = e ? w.no.slice(0, -1) : w.no;
-    const opts = defMode ? [e ? w.no + 'n' : w.no + 'en', stem + 'a', e ? w.no + 't' : w.no + 'et'] : ['en', 'ei', 'et'];
-    const idx = { en: 0, ei: 1, et: 2 }[w.g];
+    let opts = defMode ? [e ? w.no + 'n' : w.no + 'en', stem + 'a', e ? w.no + 't' : w.no + 'et'] : ['en', 'ei', 'et'];
+    let idx = { en: 0, ei: 1, et: 2 }[w.g];
     if (defMode) opts[idx] = w.def;
-    const fish = h('div', { class: 'fish', style: 'animation-duration:' + [0, 11, 8.5, 6.5][lvl] + 's' }, h('span', { class: 'e' }, w.e), defMode ? w.g + ' ' + w.no : w.no);
+    if (plMode) { opts = shuffle([w[plMode], ...plWrong(w, plMode)]); idx = opts.indexOf(w[plMode]); }
+    const fish = h('div', { class: 'fish', style: 'animation-duration:' + [0, 11, 8.5, 6.5, 7.5][lvl] + 's' }, h('span', { class: 'e' }, w.e), plMode ? w.no + ' → ' + (plMode === 'pl' ? 'mange …' : 'alle …') : defMode ? w.g + ' ' + w.no : w.no);
     const res = h('div', { class: 'res' });
     const water = h('div', { class: 'water' }, fish, res);
     let over = false;
     const answer = i => {
       if (over) return; over = true;
-      const ok = i === idx || (w.g === 'ei' && i === 0);
+      const ok = i === idx || (!plMode && w.g === 'ei' && i === 0);
       fish.classList.add('done', ok ? 'good' : 'nope');
+      if (plMode) {
+        track(w[plMode], w.es + (plMode === 'pl' ? ' (plural)' : ' (plural definido)'), ok);
+        res.replaceChildren((ok ? '✓ ' : i < 0 ? '🌊 Fisken svømte bort! ' : '✗ ') + w.g + ' ' + w.no + ' → ' + w.pl + ' → ' + w.dpl, h('small', null, '= ' + w.es + ' · plural · plural definido'));
+        sfx(ok ? 'ok' : 'bad'); say(w.pl + ', ' + w.dpl);
+        return later(() => done(ok), ok ? 1700 : 3000);
+      }
       track(w.g + ' ' + w.no, w.es, ok);
       res.replaceChildren((ok ? (w.g === 'ei' && i === 1 && !defMode ? '⭐ Hunkjønn! ' : '✓ ') : (i < 0 ? '🌊 Fisken svømte bort! ' : '✗ ')) + w.g + ' ' + w.no + ' → ' + w.def, h('small', null, '= ' + w.es + (w.g === 'ei' ? ' · también: en ' + w.no + ' → ' + (e ? w.no + 'n' : w.no + 'en') : '')));
       sfx(ok ? 'ok' : 'bad'); if (ok) say(w.g + ' ' + w.no + ', ' + w.def);
       later(() => done(ok), ok ? 1500 : 2800);
     };
     fish.addEventListener('animationend', () => answer(-1));
-    st.append(h('div', { class: 'task' }, defMode ? 'Bestemt form? · ¿cuál es la forma definida («el/la …»)?' : 'En, ei eller et? · ¿a qué balde va?'), water,
-      h('div', { class: 'buckets' }, opts.map((o, i) => h('button', { onclick: () => answer(i) }, defMode ? o : '🪣 ' + o.toUpperCase()))));
+    st.append(h('div', { class: 'task' }, plMode === 'pl' ? 'Flertall? · ¿plural? («mange …» = muchos/as)' : plMode === 'dpl' ? 'Bestemt flertall? · ¿plural definido? («alle …» = todos los/las)' : defMode ? 'Bestemt form? · ¿cuál es la forma definida («el/la …»)?' : 'En, ei eller et? · ¿a qué balde va?'), water,
+      h('div', { class: 'buckets' }, opts.map((o, i) => h('button', { onclick: () => answer(i) }, defMode || plMode ? o : '🪣 ' + o.toUpperCase()))));
   }
 };
 
@@ -262,7 +278,7 @@ GAMES.fiske = {
 GAMES.post = {
   e: '📮', no: 'Posten', es: 'Direcciones · colores · preposiciones', who: '👨‍✈️', need: 20, n: 6, pts: 2,
   how: 'Ola, el cartero, necesita ayuda. Leé (o escuchá) dónde vive cada vecino y tocá la casa correcta para entregar el correo.',
-  lv: ['Colores: «det røde huset»', 'Ubicación: ved siden av, overfor, mellom …', 'Casas de colores repetidos y lugares sin cartel'],
+  lv: ['Colores: «det røde huset»', 'Ubicación: ved siden av, overfor, mellom …', 'Casas de colores repetidos y lugares sin cartel', 'B1 · Solo de oído: Ola habla y no hay texto'],
   task(ctx, done) {
     const lvl = ctx.lvl, st = stage(), COLS = 4;
     let cells, clue, target;
@@ -292,7 +308,7 @@ GAMES.post = {
     }
     const [name, pron] = pick(PEOPLE);
     const txt = pick(POST_T).replace('{n}', name).replace('{p}', pron).replace('{d}', clue.no);
-    const bub = bubble('👨‍✈️', txt, { peek: [...clue.gl, ['bor', 'vive']] });
+    const bub = bubble('👨‍✈️', txt, { hidden: lvl >= 4, peek: [...clue.gl, ['bor', 'vive']] });
     let tries = 0, over = false;
     const mk = k => {
       const el = k.lm ? h('div', { class: 'cell' }, h('span', { class: 'e' }, k.lm.e), lvl < 3 && h('small', null, k.lm.no))
@@ -316,14 +332,14 @@ GAMES.post = {
 GAMES.troll = {
   e: '🧌', no: 'Trollbrua', es: 'Orden de las palabras · regla V2 · ikke', who: '🧌', need: 45, n: 6, pts: 3,
   how: 'El troll Trym solo deja cruzar el puente a quien habla con las palabras en orden. Armá la oración tabla por tabla y cruzá con la cabra.',
-  lv: ['Oraciones simples e inversión (V2)', 'Ikke, verbos modales y preguntas', 'Subordinadas: fordi, at, hvis, når …'],
+  lv: ['Oraciones simples e inversión (V2)', 'Ikke, verbos modales y preguntas', 'Subordinadas: fordi, at, hvis, når …', 'B1 · Sin ayudas y con una tabla trampa que sobra: om/hvis, sin/hans, siden…'],
   task(ctx, done) {
     const st = stage();
     if (!ctx.q) ctx.q = wpick(TROLL.filter(s => s.l === ctx.lvl), s => s.w.join(' '), ctx.n);
     const s = ctx.q[ctx.i % ctx.q.length], end = s.q ? '?' : '.';
     const full = s.w.join(' ') + end;
     let placed = s.w.slice(0, s.f).map(t => ({ t, fix: true })), tries = 0;
-    const pool = shuffle(s.w.slice(s.f).map(t => ({ t })));
+    const pool = shuffle([...s.w.slice(s.f), ...(s.d ? [s.d] : [])].map(t => ({ t })));
     const bridge = h('div', { class: 'bridge' }), poolEl = h('div', { class: 'pool' });
     const goat = h('div', { class: 'goat' }, '🐐'), troll = h('div', { class: 'troll' }, '🧌');
     const go = h('button', { class: 'btn big', onclick: check }, '🐐 Gå over brua!');
@@ -344,7 +360,7 @@ GAMES.troll = {
       if (tries >= 2) { track(full, s.es, false); return finish(false, { no: full, es: s.es, tip: s.tip }, done); }
       let k = 0; while (k < placed.length && placed[k].t === s.w[k]) k++;
       placed.splice(k).forEach(p => p.used = false);
-      toast('GRRR! Feil rekkefølge! 👹 Las tablas mal puestas se cayeron.', 2400);
+      toast('GRRR! Feil rekkefølge! 👹 Las tablas mal puestas se cayeron.' + (s.d ? ' (Ojo: una tabla sobra.)' : ''), 2400);
       later(() => { troll.textContent = '🧌'; draw(); }, 500);
     }
   }
@@ -354,14 +370,24 @@ GAMES.troll = {
 GAMES.buss = {
   e: '🚌', no: 'Busstasjonen', es: 'La hora en noruego (¡halv fire = 3:30!)', who: '👩‍✈️', need: 100, n: 6, pts: 2,
   how: 'Solveig maneja el bus y anuncia las salidas. Poné el reloj de la estación en la hora que dice para que el bus salga puntual.',
-  lv: ['En punto, y media, y cuarto', 'Todas las horas (ti på halv, fem over …)', 'Solo de oído'],
+  lv: ['En punto, y media, y cuarto', 'Todas las horas (ti på halv, fem over …)', 'Solo de oído', 'B1 · Atrasos y adelantos: «forsinket med et kvarter»'],
   task(ctx, done) {
     const lvl = ctx.lvl, st = stage();
-    const hh = rnd(1, 12);
+    let hh = rnd(1, 12);
     let m; do { m = lvl === 1 ? pick([0, 15, 30, 45, 30]) : pick([5, 10, 20, 25, 35, 40, 50, 55, 30, 15, 45]); } while (m === ctx.lastM);
     ctx.lastM = m;
-    const t = tidNo(hh, m), txt = pick(BUS_T).replace('{c}', pick(CITIES)).replace('{t}', t);
-    const bub = bubble('👩‍✈️', txt, { hidden: lvl === 3, peek: [['går', 'sale'], ['klokka', 'a las'], ['pista', tidHint(m)]] });
+    const t = tidNo(hh, m), city = pick(CITIES);
+    let txt = pick(BUS_T).replace('{c}', city).replace('{t}', t), hint = tidHint(m), key = m === 0 ? 'klokka ' + t : t.replace(/ \S+$/, ' …'), keyEs = tidHint(m);
+    const peek = [['går', 'sale'], ['klokka', 'a las'], ['pista', tidHint(m)]];
+    if (lvl === 4) {
+      const D = pick(DELAYS), late = Math.random() < .6, was = hh + ':' + String(m).padStart(2, '0');
+      const T = ((hh % 12) * 60 + m + (late ? D[0] : -D[0]) + 720) % 720; hh = Math.floor(T / 60) || 12; m = T % 60;
+      txt = late ? 'Bussen til ' + city + ' som skulle gå klokka ' + t + ', er forsinket med ' + D[1] + '.' : 'I dag går bussen til ' + city + ' ' + D[1] + ' tidligere enn vanlig. Den pleier å gå klokka ' + t + '.';
+      hint = 'Salía a las ' + was + (late ? ' y se atrasa ' : ' y hoy sale ') + D[0] + ' min' + (late ? '' : ' antes');
+      key = late ? 'forsinket med ' + D[1] : D[1] + ' tidligere'; keyEs = (late ? 'atrasado ' : 'más temprano: ') + D[0] + ' min';
+      peek.splice(0, 3, ['forsinket med', 'atrasado'], ['tidligere enn vanlig', 'más temprano que de costumbre'], ['et kvarter · en halv time', '15 min · media hora'], ['skulle gå · pleier å gå', 'tenía que salir · suele salir']);
+    }
+    const bub = bubble('👩‍✈️', txt, { hidden: lvl >= 3, peek });
     let H = rnd(1, 12), M = pick([0, 30]), tries = 0;
     if (H === hh && M === m) H = H % 12 + 1;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 200 200'); svg.setAttribute('class', 'clock');
@@ -375,10 +401,10 @@ GAMES.buss = {
       h('div', { class: 'steps' }, stepper('Time · hora', d => { H = (H - 1 + d + 12) % 12 + 1; }), stepper('Minutter · minutos', d => { M = (M + d * 5 + 60) % 60; })),
       h('button', { class: 'btn big', onclick: () => {
         const dig = hh + ':' + String(m).padStart(2, '0');
-        if (H === hh && M === m) { track(m === 0 ? 'klokka ' + t : t.replace(/ \S+$/, ' …'), tidHint(m), tries === 0 && !bub.peeked); return finish(tries === 0, { no: txt, es: 'Sale a las ' + dig, tip: tidHint(m), solved: true }, done); }
+        if (H === hh && M === m) { track(key, keyEs, tries === 0 && !bub.peeked); return finish(tries === 0, { no: txt, es: 'Sale a las ' + dig, tip: hint, solved: true }, done); }
         tries++; sfx('bad'); bub.reveal(); svg.classList.remove('shake'); void svg.getBoundingClientRect(); svg.classList.add('shake');
-        if (tries >= 2) { track(m === 0 ? 'klokka ' + t : t.replace(/ \S+$/, ' …'), tidHint(m), false); H = hh; M = m; upd(); finish(false, { no: txt, es: 'Era a las ' + dig, tip: tidHint(m) }, done); }
-        else toast('Bussen venter … prøv igjen! 💡 ' + tidHint(m), 3200);
+        if (tries >= 2) { track(key, keyEs, false); H = hh; M = m; upd(); finish(false, { no: txt, es: 'Era a las ' + dig, tip: hint }, done); }
+        else toast('Bussen venter … prøv igjen! 💡 ' + hint, 3200);
       } }, '🔔 Avgang!'));
   }
 };
@@ -387,31 +413,31 @@ GAMES.buss = {
 GAMES.klaer = {
   e: '🧥', no: 'Klesskapet', es: 'Ropa · clima · adjetivos (den røde lua)', who: '👵', need: 140, n: 5, pts: 3,
   how: 'Bestemor Ingrid mira por la ventana y te dice qué ponerte. Elegí del ropero exactamente lo que dice… en Noruega no hay mal tiempo, solo mala ropa.',
-  lv: ['Prendas: lue, skjerf, votter …', 'Con colores: den røde lua, de blå vottene', 'Con negación: «… men ikke …»'],
+  lv: ['Prendas: lue, skjerf, votter …', 'Con colores: den røde lua, de blå vottene', 'Con negación: «… men ikke …»', 'B1 · Solo de oído: tres prendas con color + «men ikke»'],
   task(ctx, done) {
     const lvl = ctx.lvl, st = stage();
     let wx; do { wx = pick(WEATHER); } while (wx === ctx.lastW); ctx.lastW = wx;
     const byId = id => CLOTHES.find(c => c.id === id);
     const pool = wx.pool.map(byId).filter(c => lvl === 1 || c.col);
-    const nReq = lvl === 1 ? rnd(2, 3) : 2;
+    const nReq = lvl === 1 ? rnd(2, 3) : lvl === 4 ? Math.min(3, pool.length - 1) : 2;
     const byNo = n => COLORS.find(c => c.no === n);
     const col = () => byNo(pick(WCOLORS));
     const other = c => byNo(pick(WCOLORS.filter(n => n !== c.no)));
     const mkT = (item, c) => ({ item, c });
-    const picks = wpick(pool, c => c.ind, nReq + (lvl === 3 ? 1 : 0));
+    const picks = wpick(pool, c => c.ind, nReq + (lvl >= 3 ? 1 : 0));
     const req = picks.slice(0, nReq).map(it => mkT(it, lvl > 1 ? col() : null));
-    const neg = lvl === 3 && picks[nReq] ? mkT(picks[nReq], col()) : null;
+    const neg = lvl >= 3 && picks[nReq] ? mkT(picks[nReq], col()) : null;
     const name = t => t.c ? ({ pl: 'de', et: 'det' }[t.item.g] || 'den') + ' ' + t.c.def + ' ' + t.item.def : t.item.ind;
     const list = a => a.length === 1 ? a[0] : a.slice(0, -1).join(', ') + ' og ' + a[a.length - 1];
-    let txt = wx.no + ' ' + (lvl === 3 ? 'Du trenger ' : 'Ta på deg ') + list(req.map(name)) + (neg ? ', men ikke ' + name(neg) : '') + '.';
+    let txt = wx.no + ' ' + (lvl >= 3 ? 'Du trenger ' : 'Ta på deg ') + list(req.map(name)) + (neg ? ', men ikke ' + name(neg) : '') + '.';
     let tiles = [...req]; if (neg) tiles.push(neg);
     if (lvl > 1) [...tiles].forEach(t => tiles.push(mkT(t.item, other(t.c))));
     const rest = shuffle(CLOTHES.filter(c => !tiles.some(t => t.item === c)));
     while (tiles.length < 8 && rest.length) { const it = rest.pop(); tiles.push(mkT(it, lvl > 1 && it.col ? col() : null)); }
     tiles = shuffle(tiles);
     const peek = [...req, ...(neg ? [neg] : [])].flatMap(t => [[t.item.ind, t.item.es], ...(t.c ? [[t.c.no, t.c.es]] : [])]);
-    peek.push(lvl === 3 ? ['du trenger … men ikke', 'necesitás … pero no'] : ['ta på deg', 'ponete']);
-    const bub = bubble('👵', txt, { peek, es: wx.e + ' ' + wx.es });
+    peek.push(lvl >= 3 ? ['du trenger … men ikke', 'necesitás … pero no'] : ['ta på deg', 'ponete']);
+    const bub = bubble('👵', txt, { hidden: lvl >= 4, peek, es: wx.e + ' ' + wx.es });
     const on = new Set(); let tries = 0;
     const worn = h('div', { class: 'worn' });
     const drawW = () => worn.replaceChildren(...(on.size ? ['🧍', ...[...on].map(t => t.item.e)] : [h('small', null, '🧍 Du har ingenting på deg ennå …')]));
@@ -432,7 +458,7 @@ GAMES.klaer = {
 GAMES.prat = {
   e: '💬', no: 'Praten', es: 'Conversación real · frases de todos los días', who: '🧔', need: 70, n: 5, pts: 4,
   how: 'Charlá con los vecinos. Elegí la respuesta que diría un noruego: las otras tienen errores típicos de quienes hablamos español. Cada respuesta natural suma amistad ❤️ y al final te llevás un dato de cultura.',
-  lv: ['Presentarse y tomar un café', 'Invitaciones y excursiones', 'En el médico y el dugnad del barrio'],
+  lv: ['Presentarse y tomar un café', 'Invitaciones y excursiones', 'En el médico y el dugnad del barrio', 'B1 · Entrevista de trabajo y llamar al dueño del depto'],
   task(ctx, done) {
     const st = stage();
     if (!ctx.sc) { const list = PRAT.filter(p => p.l === ctx.lvl), gs = S.games.prat; ctx.sc = list[(gs ? gs.plays : 0) % list.length]; ctx.hist = []; ctx.note = '🇳🇴 ' + ctx.sc.kultur; }
@@ -489,8 +515,8 @@ function endRound(id, ctx) {
   S.lys += gain; gs.plays++;
   const today = dayStr();
   if (S.lastDay !== today) { const y = new Date(); y.setDate(y.getDate() - 1); S.streak = S.lastDay === dayStr(y) ? S.streak + 1 : 1; S.lastDay = today; }
-  if (ctx.first / ctx.n >= .8 && ctx.lvl === gs.lvl && gs.lvl < 3) { gs.lvl++; news.push('⬆️ ¡Subiste a Nivå ' + gs.lvl + ' en ' + G.no + '!'); }
-  ORDER.forEach(k => { if (GAMES[k].need > before && GAMES[k].need <= S.lys) news.push('🔓 Nytt sted! Se abrió ' + GAMES[k].e + ' ' + GAMES[k].no); });
+  if (ctx.first / ctx.n >= .8 && ctx.lvl === gs.lvl && gs.lvl < 4) { gs.lvl++; news.push('⬆️ ¡Subiste a Nivå ' + gs.lvl + ' en ' + G.no + '!'); }
+  ORDER.forEach(k => { if (!S.open[k] && GAMES[k].need > before && GAMES[k].need <= S.lys) news.push('🔓 Nytt sted! Se abrió ' + GAMES[k].e + ' ' + GAMES[k].no); });
   if (stageOf(before) !== stageOf(S.lys)) news.push('🌌 ' + stageOf(S.lys));
   if (ctx.note) news.push(ctx.note);
   save(); sfx('win');
@@ -519,9 +545,10 @@ function renderHub() {
       h('div', { class: 'b-no' }, known ? tip[0] : 'Velkommen til Lysvik!'), h('div', { class: 'b-es' }, known ? tip[1] : '¡Bienvenido/a a Lysvik! Empezá por el café o el muelle.'),
       h('div', { class: 'b-btns' }, h('button', { class: 'mini', onclick: () => say(known ? tip[0] : 'Velkommen til Lysvik!') }, '🔊 Hør'),
         h('button', { class: 'mini', onclick: () => { say(w.g + ' ' + w.no); toast(w.e + ' ' + w.g + ' ' + w.no + ' = ' + w.es, 2600); } }, w.e + ' ' + ordTxt)))),
+    !S.placed && h('button', { class: 'card test-cta', onclick: () => { unlockVoice(); placement(); } }, h('span', { class: 'e' }, '🧭'), h('div', null, h('b', null, '¿Ya sabés noruego?'), h('small', null, 'Hacé la prueba de nivel (4 min) y saltá lo que ya sabés.'))),
     h('div', { class: 'prog' }, h('div', { class: 'lab' }, h('span', null, '🌌 ' + prevS[1]), h('span', null, nextS ? S.lys + ' / ' + nextS[0] + ' ✨' : 'Maks!')), h('div', { class: 'bar' }, h('i', { style: 'width:' + pct + '%' }))),
     h('div', { class: 'grid' }, ORDER.map(id => {
-      const G = GAMES[id], locked = S.lys < G.need, gs = S.games[id];
+      const G = GAMES[id], locked = S.lys < G.need && !S.open[id], gs = S.games[id];
       return h('button', { class: 'place' + (locked ? ' locked' : gs && gs.plays ? ' lit' : ''), onclick: () => locked ? toast('🔒 Te faltan ' + (G.need - S.lys) + ' ✨ para abrir ' + G.no) : openGame(id) },
         h('div', { class: 'e' }, G.e), h('b', null, G.no), h('span', null, locked ? '🔒 Se abre con ' + G.need + ' ✨' : G.es), !locked && h('div', { class: 'lv' }, 'Nivå ' + (gs ? gs.lvl : 1)));
     })));
@@ -540,7 +567,7 @@ function renderOrdbok() {
     ws.length ? h('div', { class: 'wl' }, ws.map(([no, w]) => h('button', { class: 'wrow', onclick: () => say(no.replace(' …', '')) }, h('div', null, h('b', null, no), h('span', null, w.es)), h('div', { class: 'st' }, '★'.repeat(stars(w)) + '☆'.repeat(3 - stars(w))))))
       : h('div', { class: 'card' }, 'Todavía no hay palabras. Jugá en el pueblo y van a aparecer acá. Las más flojas salen primero, y el juego te las repite más seguido. 🔊 Tocá una palabra para escucharla.'),
     h('h2', { class: 's' }, 'Innstillinger · ajustes'),
-    h('div', { class: 'set' }, tog('🔊 Lyd', 'sound'), tog('🐢 Sakte tale (voz lenta)', 'slow'), reset),
+    h('div', { class: 'set' }, h('button', { class: 'btn ghost', onclick: () => { unlockVoice(); placement(); } }, '🧭 Prueba de nivel' + (S.placed ? ' (repetir)' : '')), tog('🔊 Lyd', 'sound'), tog('🐢 Sakte tale (voz lenta)', 'slow'), reset),
     h('p', { style: 'color:var(--mut);font-size:13px;margin-top:12px' }, voice ? 'Voz noruega detectada: ' + voice.name + '.' : cTts ? 'Voz: la de Claude, leyendo en noruego.' : synth ? ( 'Si no escuchás la voz en noruego, instalá la voz «Norsk bokmål» en los ajustes de texto a voz de tu dispositivo. El juego funciona igual leyendo.') : 'Este navegador no tiene texto a voz; el juego funciona igual leyendo.'),
     h('p', { style: 'color:var(--mut);font-size:13px' }, cloudOK ? '☁️ Tu progreso se guarda en tu cuenta de Claude y te sigue al celular y a la compu.' : '💾 Tu progreso se guarda en este dispositivo.'));
 }
@@ -571,6 +598,112 @@ function sky() {
   requestAnimationFrame(frame);
 }
 
+/* ---------- prueba de nivel ---------- */
+const TAREAS = { kafe: 'números de oído', fiske: 'género, formas y plural', post: 'lugares y adjetivos', troll: 'orden de las palabras', prat: 'conversación', buss: 'la hora', klaer: 'ropa y concordancia' };
+const canHear = () => S.sound && !!(voice || cTts);
+const hm = (H, M) => H + ':' + String(M).padStart(2, '0');
+function numWrong(n) {
+  const r = n % 100, base = n - r, first = [], rest = [];
+  if (r >= 13 && r <= 19) first.push(base + (r % 10) * 10);
+  if (r % 10 === 0 && r >= 30) first.push(base + 10 + r / 10);
+  rest.push(n + 10, n - 10, n + 100, n - 100, n + 1, n + 5);
+  return [...new Set([...first, ...shuffle(rest)])].filter(x => x > 0 && x !== n).slice(0, 3);
+}
+function timeWrong(H, M) {
+  const nx = H % 12 + 1, pv = (H + 10) % 12 + 1;
+  const c = [[nx, M], [H, (60 - M) % 60], [pv, M], [H, (M + 30) % 60], [nx, (60 - M) % 60]].map(([a, b]) => hm(a, b));
+  return [...new Set(c)].filter(x => x !== hm(H, M)).slice(0, 3);
+}
+function testItem(k, l) {
+  if (k === 'kafe') {
+    const n = l === 1 ? rnd(4, 19) * 5 : l === 2 ? rnd(13, 99) : l === 3 ? rnd(101, 999) : rnd(1050, 9999);
+    return { q: 'Det blir ' + numNo(n) + ' kroner.', es: '¿Cuánto hay que cobrar?', au: 1, a: [n, ...numWrong(n)].map(x => x + ' kr'), tip: numNo(n) + ' = ' + n };
+  }
+  if (k === 'fiske') {
+    const regular = w => w.pl === (w.no.endsWith('e') ? w.no + 'r' : w.no + 'er');
+    if (l === 1) { const w = pick(NOUNS.filter(x => x.g !== 'ei')); return { q: w.no, es: w.e + ' ' + w.es + ' · ¿en, ei o et?', a: [w.g, ...['en', 'ei', 'et'].filter(g => g !== w.g)], fixed: ['en', 'ei', 'et'] }; }
+    if (l === 2) { const w = pick(NOUNS.filter(x => x.g !== 'ei' && x.def !== 'treet')), e = w.no.endsWith('e'); return { q: w.g + ' ' + w.no, es: w.e + ' ¿Forma definida? (el/la …)', tip: w.g + ' ' + w.no + ' → ' + w.def + ' (' + w.es + ')', a: [w.def, ...[e ? w.no + 'n' : w.no + 'en', (e ? w.no.slice(0, -1) : w.no) + 'a', e ? w.no + 't' : w.no + 'et'].filter(x => x !== w.def).slice(0, 2)] }; }
+    const w = pick(NOUNS.filter(x => x.pl && !regular(x))), mode = l === 3 ? 'pl' : 'dpl';
+    return { q: w.g + ' ' + w.no, es: w.e + (l === 3 ? ' ¿Plural? («mange …»)' : ' ¿Plural definido? («alle …»: todos los/las …)'), a: [w[mode], ...plWrong(w, mode)], tip: w.g + ' ' + w.no + ' → ' + w.pl + ' → ' + w.dpl + ' (' + w.es + ')' };
+  }
+  if (k === 'buss') {
+    let H = rnd(1, 12), M = l === 1 ? pick([0, 15, 30, 45, 30]) : pick([5, 10, 20, 25, 35, 40, 50, 55]);
+    let q = 'Bussen går klokka ' + tidNo(H, M) + '.', tip = tidHint(M);
+    if (l === 4) {
+      const D = pick(DELAYS), late = Math.random() < .6, t = tidNo(H, M);
+      const T = ((H % 12) * 60 + M + (late ? D[0] : -D[0]) + 720) % 720; H = Math.floor(T / 60) || 12; M = T % 60;
+      tip = (late ? 'forsinket med ' : 'tidligere: ') + D[1] + ' = ' + D[0] + ' min';
+      q = late ? 'Bussen som skulle gå klokka ' + t + ', er forsinket med ' + D[1] + '.' : 'I dag går bussen ' + D[1] + ' tidligere enn vanlig. Den pleier å gå klokka ' + t + '.';
+    }
+    return { q, es: '¿A qué hora sale el bus?', au: l >= 3, tip, a: [hm(H, M), ...timeWrong(H, M)] };
+  }
+  if (k === 'prat') {
+    const sc = pick(PRAT.filter(p => p.l === l)), t = pick(sc.turns);
+    return { q: t.n, es: sc.who + ' ' + sc.name + ' te dice esto. ¿Qué respondés?', a: t.a, why: t.why, au: l >= 4 };
+  }
+  return pick(TEST.filter(x => x.k === k && x.l === l));
+}
+function placeOffer() {
+  S.askedTest = true; save();
+  const m = $('#modal'); m.className = 'modal';
+  m.replaceChildren(h('div', { class: 'card pop' }, h('div', { class: 'big-e' }, '🧭'), h('h2', null, 'Hvor mye norsk kan du?'),
+    h('p', null, '¿Cuánto noruego sabés? Hacé una prueba corta (unos 4 minutos) y Lysvik se adapta: te abre los lugares que ya dominás y arrancás cada uno en tu nivel, hasta Nivå 4 (B1). Así no perdés tiempo con lo fácil.'),
+    h('button', { class: 'btn big', onclick: () => { m.className = 'modal hidden'; unlockVoice(); placement(); } }, '🧭 Hacer la prueba'),
+    h('button', { class: 'btn ghost', style: 'width:100%;margin-top:10px', onclick: () => { m.className = 'modal hidden'; } }, 'Ahora no, empiezo desde el principio')));
+}
+function placement() {
+  const my = ++roundId, res = {};
+  let ai = 0, tier = 2, best = 0, asked = 0;
+  show('play'); $('#ptitle').textContent = '🧭 Prueba de nivel';
+  const dots = () => $('#dots').replaceChildren(...ORDER.map((_, i) => h('i', { class: i < ai ? 'd' : i === ai ? 'c' : '' })));
+  const next = () => {
+    if (my !== roundId) return;
+    dots();
+    if (ai >= ORDER.length) return result();
+    const k = ORDER[ai], G = GAMES[k], it = testItem(k, tier), st = stage(); asked++;
+    const spanish = /^«/.test(it.q), audio = it.au && canHear();
+    const prompt = spanish ? h('div', { class: 'goal' }, h('small', null, 'Traducí · ¿cómo se dice?'), it.q)
+      : bubble(G.who, it.q, { hidden: audio, mute: !audio && /[«»]/.test(it.q) });
+    const opts = it.fixed ? it.fixed.map(t => ({ t, ok: t === it.a[0] })) : shuffle(it.a.map((t, i) => ({ t: String(t), ok: i === 0, i })));
+    let over = false;
+    const tip = h('div', { class: 'sh-tip hidden' });
+    const go = h('button', { class: 'btn big hidden', onclick: () => step(go.ok) }, 'Neste ➜');
+    const box = h('div', { class: 'opts' + (opts.every(o => o.t.length <= 4) ? ' row' : '') });
+    const answer = (o, b) => {
+      if (over) return; over = true; prompt.reveal && prompt.reveal();
+      [...box.children].forEach((x, i) => { x.disabled = true; if (opts[i] && opts[i].ok) x.classList.add('good'); });
+      if (o && o.ok) { sfx('ok'); later(() => step(true), 800); return; }
+      sfx('bad'); if (b) b.classList.add('nope');
+      const right = opts.find(x => x.ok).t;
+      const why = o && it.why ? it.why[o.i - 1] : it.tip;
+      tip.className = 'sh-tip'; tip.textContent = '✓ ' + right + (why ? ' · 💡 ' + why : '');
+      if (!spanish) say(it.q);
+      go.ok = false; go.classList.remove('hidden');
+    };
+    box.append(...opts.map(o => { const b = h('button', { onclick: () => answer(o, b) }, o.t); b._ok = o.ok; return b; }));
+    st.append(h('div', { class: 'task' }, G.e + ' ' + G.no + ' · ' + TAREAS[k] + ' · Nivå ' + tier), prompt, h('div', { class: 'task' }, it.es), box,
+      h('button', { class: 'btn ghost', style: 'width:100%', onclick: e => { if (!over) { e.target.disabled = true; answer(null); } } }, '🤷 Vet ikke · no sé'), tip, go);
+  };
+  const step = ok => {
+    if (my !== roundId) return;
+    if (ok) { best = tier; if (tier < 4) { tier++; return next(); } }
+    res[ORDER[ai]] = Math.max(1, best); ai++; tier = 2; best = 0; next();
+  };
+  const result = () => {
+    const vals = ORDER.map(k => res[k]), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const lab = avg < 1.6 ? 'Estás empezando (≈ A1)' : avg < 2.4 ? 'Nivel A2' : avg < 3.3 ? 'A2 avanzado, rumbo a B1' : '¡Nivel B1!';
+    ORDER.forEach(k => { const gs = S.games[k] || (S.games[k] = { lvl: 1, plays: 0 }); gs.lvl = res[k]; if (res[k] >= 2) S.open[k] = true; });
+    S.placed = true; S.askedTest = true; save(); sfx('win');
+    $('#dots').replaceChildren();
+    stage().append(h('div', { class: 'card intro end' }, h('div', { class: 'big-e' }, avg >= 3.3 ? '🏆' : avg >= 2.4 ? '🌟' : '🌱'), h('h2', null, 'Ferdig!'),
+      h('p', null, lab + ' · ' + asked + ' preguntas'),
+      h('div', { class: 'place-res' }, ORDER.map(k => h('div', null, h('span', null, GAMES[k].e + ' ' + GAMES[k].no), h('b', null, '●'.repeat(res[k]) + '○'.repeat(4 - res[k]) + ' Nivå ' + res[k])))),
+      h('div', { class: 'news' }, '🔓 Se abrieron los lugares donde sacaste Nivå 2 o más, y cada uno arranca en tu nivel. Podés cambiar de nivel al entrar a cada lugar.'),
+      h('button', { class: 'btn big', onclick: exitGame }, '🏘️ Til bygda!')));
+  };
+  next();
+}
+
 /* ---------- intro ---------- */
 function intro() {
   const slides = [
@@ -580,7 +713,7 @@ function intro() {
   ];
   let i = 0; const m = $('#modal');
   const draw = () => { const s = slides[i]; m.className = 'modal'; m.replaceChildren(h('div', { class: 'card pop' }, h('div', { class: 'big-e' }, s[0]), h('h2', null, s[1]), h('p', null, s[2]),
-    h('button', { class: 'btn big', onclick: () => { if (i < 2) say(slides[i + 1][1]); if (++i < slides.length) draw(); else { m.className = 'modal hidden'; S.intro = true; save(); } } }, i < slides.length - 1 ? 'Neste ➜' : '▶ La oss begynne!'))); };
+    h('button', { class: 'btn big', onclick: () => { if (i < 2) say(slides[i + 1][1]); if (++i < slides.length) draw(); else { m.className = 'modal hidden'; S.intro = true; save(); placeOffer(); } } }, i < slides.length - 1 ? 'Neste ➜' : '▶ La oss begynne!'))); };
   draw();
 }
 
@@ -588,6 +721,6 @@ function intro() {
 $('#exit').addEventListener('click', exitGame);
 document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => { if (b.dataset.s === 'hub') renderHub(); else renderOrdbok(); show(b.dataset.s); }));
 sky(); renderHub(); show('hub'); cloudInit();
-if (!S.intro) intro();
-window.__lysvik = { S: () => S, GAMES, numNo, tidNo, add: n => { S.lys += n; save(); renderHub(); } };
+if (!S.intro) intro(); else if (!S.placed && !S.askedTest) placeOffer();
+window.__lysvik = { S: () => S, GAMES, testItem, placement, numNo, tidNo, add: n => { S.lys += n; save(); renderHub(); } };
 })();

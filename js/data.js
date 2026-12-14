@@ -1,30 +1,30 @@
 /* Lysvik – contenido noruego (bokmål) */
 'use strict';
 
-// [sustantivo, género, español, emoji, forma definida]
+// [sustantivo, género, español, emoji, forma definida, plural, plural definido] (ku y kjøkken sin plural: tienen dos formas válidas)
 const NOUNS = [
-  ['bil','en','auto','🚗','bilen'],['båt','en','barco','⛵','båten'],['fisk','en','pez / pescado','🐟','fisken'],
-  ['hund','en','perro','🐕','hunden'],['katt','en','gato','🐈','katten'],['stol','en','silla','🪑','stolen'],
-  ['kopp','en','taza','☕','koppen'],['skole','en','escuela','🏫','skolen'],['butikk','en','tienda','🏪','butikken'],
-  ['buss','en','colectivo / bus','🚌','bussen'],['sykkel','en','bicicleta','🚲','sykkelen'],['telefon','en','teléfono','📱','telefonen'],
-  ['nøkkel','en','llave','🔑','nøkkelen'],['sko','en','zapato','👟','skoen'],['genser','en','suéter','🧶','genseren'],
-  ['fugl','en','pájaro','🐦','fuglen'],['måne','en','luna','🌙','månen'],['blomst','en','flor','🌷','blomsten'],
-  ['kniv','en','cuchillo','🔪','kniven'],['sekk','en','mochila','🎒','sekken'],['ost','en','queso','🧀','osten'],
-  ['hest','en','caballo','🐴','hesten'],['vei','en','camino','🛣️','veien'],['stjerne','en','estrella','⭐','stjernen'],
-  ['bok','ei','libro','📖','boka'],['dør','ei','puerta','🚪','døra'],['klokke','ei','reloj','⏰','klokka'],
-  ['jakke','ei','campera','🧥','jakka'],['sol','ei','sol','☀️','sola'],['hytte','ei','cabaña','🛖','hytta'],
-  ['seng','ei','cama','🛏️','senga'],['flaske','ei','botella','🍾','flaska'],['ku','ei','vaca','🐄','kua'],
-  ['øy','ei','isla','🏝️','øya'],['bru','ei','puente','🌉','brua'],['pære','ei','pera','🍐','pæra'],
-  ['lampe','ei','lámpara','💡','lampa'],['veske','ei','cartera / bolso','👜','veska'],['jente','ei','nena','👧','jenta'],
-  ['mus','ei','ratón','🐭','musa'],['hånd','ei','mano','✋','hånda'],['elv','ei','río','🏞️','elva'],
-  ['hus','et','casa','🏠','huset'],['eple','et','manzana','🍎','eplet'],['vindu','et','ventana','🪟','vinduet'],
-  ['tre','et','árbol','🌲','treet'],['fjell','et','montaña','⛰️','fjellet'],['egg','et','huevo','🥚','egget'],
-  ['brev','et','carta','✉️','brevet'],['bilde','et','cuadro / foto','🖼️','bildet'],['kart','et','mapa','🗺️','kartet'],
-  ['tog','et','tren','🚆','toget'],['fly','et','avión','✈️','flyet'],['barn','et','niño/a','👶','barnet'],
-  ['hjerte','et','corazón','❤️','hjertet'],['glass','et','vaso','🥛','glasset'],['skip','et','buque','🚢','skipet'],
-  ['øye','et','ojo','👁️','øyet'],['bål','et','fogata','🔥','bålet'],['telt','et','carpa','⛺','teltet'],
-  ['piano','et','piano','🎹','pianoet'],['lys','et','luz / vela','🕯️','lyset'],['kjøkken','et','cocina','🍳','kjøkkenet']
-].map(a => ({ no: a[0], g: a[1], es: a[2], e: a[3], def: a[4] }));
+  ['bil','en','auto','🚗','bilen','biler','bilene'],['båt','en','barco','⛵','båten','båter','båtene'],['fisk','en','pez / pescado','🐟','fisken','fisker','fiskene'],
+  ['hund','en','perro','🐕','hunden','hunder','hundene'],['katt','en','gato','🐈','katten','katter','kattene'],['stol','en','silla','🪑','stolen','stoler','stolene'],
+  ['kopp','en','taza','☕','koppen','kopper','koppene'],['skole','en','escuela','🏫','skolen','skoler','skolene'],['butikk','en','tienda','🏪','butikken','butikker','butikkene'],
+  ['buss','en','colectivo / bus','🚌','bussen','busser','bussene'],['sykkel','en','bicicleta','🚲','sykkelen','sykler','syklene'],['telefon','en','teléfono','📱','telefonen','telefoner','telefonene'],
+  ['nøkkel','en','llave','🔑','nøkkelen','nøkler','nøklene'],['sko','en','zapato','👟','skoen','sko','skoene'],['genser','en','suéter','🧶','genseren','gensere','genserne'],
+  ['fugl','en','pájaro','🐦','fuglen','fugler','fuglene'],['måne','en','luna','🌙','månen','måner','månene'],['blomst','en','flor','🌷','blomsten','blomster','blomstene'],
+  ['kniv','en','cuchillo','🔪','kniven','kniver','knivene'],['sekk','en','mochila','🎒','sekken','sekker','sekkene'],['ost','en','queso','🧀','osten','oster','ostene'],
+  ['hest','en','caballo','🐴','hesten','hester','hestene'],['vei','en','camino','🛣️','veien','veier','veiene'],['stjerne','en','estrella','⭐','stjernen','stjerner','stjernene'],
+  ['bok','ei','libro','📖','boka','bøker','bøkene'],['dør','ei','puerta','🚪','døra','dører','dørene'],['klokke','ei','reloj','⏰','klokka','klokker','klokkene'],
+  ['jakke','ei','campera','🧥','jakka','jakker','jakkene'],['sol','ei','sol','☀️','sola','soler','solene'],['hytte','ei','cabaña','🛖','hytta','hytter','hyttene'],
+  ['seng','ei','cama','🛏️','senga','senger','sengene'],['flaske','ei','botella','🍾','flaska','flasker','flaskene'],['ku','ei','vaca','🐄','kua'],
+  ['øy','ei','isla','🏝️','øya','øyer','øyene'],['bru','ei','puente','🌉','brua','bruer','bruene'],['pære','ei','pera','🍐','pæra','pærer','pærene'],
+  ['lampe','ei','lámpara','💡','lampa','lamper','lampene'],['veske','ei','cartera / bolso','👜','veska','vesker','veskene'],['jente','ei','nena','👧','jenta','jenter','jentene'],
+  ['mus','ei','ratón','🐭','musa','mus','musene'],['hånd','ei','mano','✋','hånda','hender','hendene'],['elv','ei','río','🏞️','elva','elver','elvene'],
+  ['hus','et','casa','🏠','huset','hus','husene'],['eple','et','manzana','🍎','eplet','epler','eplene'],['vindu','et','ventana','🪟','vinduet','vinduer','vinduene'],
+  ['tre','et','árbol','🌲','treet','trær','trærne'],['fjell','et','montaña','⛰️','fjellet','fjell','fjellene'],['egg','et','huevo','🥚','egget','egg','eggene'],
+  ['brev','et','carta','✉️','brevet','brev','brevene'],['bilde','et','cuadro / foto','🖼️','bildet','bilder','bildene'],['kart','et','mapa','🗺️','kartet','kart','kartene'],
+  ['tog','et','tren','🚆','toget','tog','togene'],['fly','et','avión','✈️','flyet','fly','flyene'],['barn','et','niño/a','👶','barnet','barn','barna'],
+  ['hjerte','et','corazón','❤️','hjertet','hjerter','hjertene'],['glass','et','vaso','🥛','glasset','glass','glassene'],['skip','et','buque','🚢','skipet','skip','skipene'],
+  ['øye','et','ojo','👁️','øyet','øyne','øynene'],['bål','et','fogata','🔥','bålet','bål','bålene'],['telt','et','carpa','⛺','teltet','telt','teltene'],
+  ['piano','et','piano','🎹','pianoet','pianoer','pianoene'],['lys','et','luz / vela','🕯️','lyset','lys','lysene'],['kjøkken','et','cocina','🍳','kjøkkenet']
+].map(a => ({ no: a[0], g: a[1], es: a[2], e: a[3], def: a[4], pl: a[5], dpl: a[6] }));
 
 // [artículo, singular, plural, español, emoji]
 const CAFE = [
@@ -85,7 +85,21 @@ const TROLL = [
   { l:3, es:'Cuando era chico, vivíamos en el campo.', w:['Da jeg var liten,','bodde','vi','på landet'], f:1, tip:'«da» = cuando (una vez, en el pasado). Después: verbo + sujeto.' },
   { l:3, es:'Espero que no estés enojado.', w:['Jeg','håper','at','du','ikke','er','sint'], f:1, tip:'Subordinada con «at»: sujeto + ikke + verbo.' },
   { l:3, es:'¿Sabés cuándo sale el bus?', w:['Vet','du','når','bussen','går'], f:0, q:1, tip:'Pregunta indirecta: «når bussen går» (sin inversión).' },
-  { l:3, es:'Ella no vino porque no tenía tiempo.', w:['Hun','kom','ikke','fordi','hun','ikke','hadde','tid'], f:1, tip:'Principal: verbo + ikke. Subordinada: ikke + verbo.' }
+  { l:3, es:'Ella no vino porque no tenía tiempo.', w:['Hun','kom','ikke','fordi','hun','ikke','hadde','tid'], f:1, tip:'Principal: verbo + ikke. Subordinada: ikke + verbo.' },
+  // nivå 4 (B1): sin tablas fijas y con una tabla trampa (d) que sobra
+  { l:4, es:'Cuando llego a casa, hago la cena.', w:['Når','jeg','kommer','hjem,','lager','jeg','middag'], f:0, d:'komme', tip:'Subordinada primero (Når jeg kommer hjem,) → la principal arranca con el verbo: «lager jeg».' },
+  { l:4, es:'Me pregunto si ella tiene tiempo mañana.', w:['Jeg','lurer på','om','hun','har','tid','i morgen'], f:0, d:'hvis', tip:'«Si» en una pregunta indirecta es «om». «Hvis» es solo para condiciones (si llueve…).' },
+  { l:4, es:'Dijo que nunca había estado en Tromsø.', w:['Han','sa','at','han','aldri','hadde','vært','i Tromsø'], f:0, d:'har', tip:'En la subordinada, «aldri» (como ikke) va ANTES del verbo. Y pasado + pasado anterior: sa … hadde vært.' },
+  { l:4, es:'El libro que estoy leyendo ahora es muy emocionante.', w:['Boka','som','jeg','leser','nå,','er','veldig','spennende'], f:0, d:'det', tip:'«som jeg leser nå» describe a «boka»; después viene el verbo principal «er».' },
+  { l:4, es:'Si tuviera más tiempo, viajaría más.', w:['Hvis','jeg','hadde','mer tid,','ville','jeg','reist','mer'], f:0, d:'vil', tip:'Hipótesis: «hvis … hadde», «ville + participio». Y como la subordinada va primero, la principal se invierte: «ville jeg».' },
+  { l:4, es:'No fue fácil encontrar un departamento en Oslo.', w:['Det','var','ikke','lett','å','finne','en leilighet','i Oslo'], f:0, d:'til', tip:'Adjetivo + «å» + infinitivo: lett å finne, vanskelig å forstå.' },
+  { l:4, es:'Vivimos acá desde que nos mudamos de España.', w:['Vi','har bodd','her','siden','vi','flyttet','fra Spania'], f:0, d:'for', tip:'«siden» = desde que. Algo que empezó y sigue → «har bodd».' },
+  { l:4, es:'Ayer me olvidé de llamarte.', w:['I går','glemte','jeg','å','ringe','deg'], f:0, d:'av', tip:'«å glemme å» + infinitivo, sin preposición (en español: olvidarse DE).' },
+  { l:4, es:'Aunque hacía frío, nos bañamos en el mar.', w:['Selv om','det','var','kaldt,','badet','vi','i sjøen'], f:0, d:'kald', tip:'«Selv om …» primero → inversión: «badet vi». Con «det var» el adjetivo va en neutro: kaldt.' },
+  { l:4, es:'¿Me podés decir dónde queda la estación?', w:['Kan','du','si','meg','hvor','stasjonen','ligger'], f:0, q:1, d:'er', tip:'Pregunta indirecta: «hvor stasjonen ligger», sin inversión. Para lugares fijos: «ligger».' },
+  { l:4, es:'Después de comer, salimos a caminar.', w:['Etter at','vi','hadde','spist,','gikk','vi','en tur'], f:0, d:'gått', tip:'«Etter at» + pasado anterior (hadde spist); la principal en pretérito simple: «gikk vi».' },
+  { l:4, es:'Él lava su (propio) auto todos los sábados.', w:['Han','vasker','bilen','sin','hver lørdag'], f:0, d:'hans', tip:'«sin» = su propio (del sujeto). «bilen hans» sería el auto de OTRO hombre.' },
+  { l:4, es:'No tengo ganas de salir esta noche.', w:['Jeg','har','ikke','lyst','til','å','gå ut','i kveld'], f:0, d:'på', tip:'«lyst til å» + verbo; «lyst på» + sustantivo (lyst på kaffe).' }
 ];
 
 const LANDMARKS = [
@@ -109,6 +123,7 @@ const POST_T = [
 ];
 
 const CITIES = ['Tromsø','Bergen','Oslo','Trondheim','Bodø','Alta','Narvik','Ålesund','Stavanger','Lillehammer'];
+const DELAYS = [[5,'fem minutter'],[10,'ti minutter'],[15,'et kvarter'],[20,'tjue minutter'],[30,'en halv time']];
 const BUS_T = ['Bussen til {c} går klokka {t}.', 'Neste buss til {c} går klokka {t}.', 'Vi kjører til {c} klokka {t}.'];
 
 // ropa: [id, género, indefinido con artículo, definido, español, emoji, ¿admite color?]
@@ -176,5 +191,45 @@ const PRAT = [
     { n:'Akkurat! Kan du hjelpe oss med å måke snø?', es:'¡Exacto! ¿Nos podés ayudar a palear nieve?', a:['Selvfølgelig! Jeg hjelper gjerne til.','Selvfølgelig! Jeg gjerne hjelper til.','Selvfølgelig! Jeg skal hjelper dere.'], esA:'¡Por supuesto! Ayudo con gusto.', why:['V2: verbo en segundo lugar → Jeg hjelper gjerne.','Después de un modal (skal, kan, må) va el infinitivo: skal hjelpe.'] },
     { n:'Så snilt! Kjenner du Magnus? Han kommer også.', es:'¡Qué amable! ¿Conocés a Magnus? Él también viene.', a:['Nei, jeg har ikke møtt ham ennå.','Nei, jeg vet ham ikke.','Nei, jeg ikke har møtt ham ennå.'], esA:'No, todavía no lo conocí.', why:['Conocer a una persona = «å kjenne»: Jeg kjenner ham ikke.','Oración principal: «har ikke møtt».'] },
     { n:'Etterpå spiser vi pølser og drikker kakao. Hva synes du om det?', es:'Después comemos salchichas y tomamos cacao. ¿Qué te parece?', a:['Det høres veldig koselig ut!','Det hører veldig koselig ut.','Det ser veldig koselig.'], esA:'¡Suena muy acogedor!', why:['«Det høres … ut» = suena … (con -s).','Falta «ut»: «det ser … ut» (parece) / «det høres … ut» (suena).'] },
-    { n:'Da ses vi klokka ti. Husk varme klær!', es:'Entonces nos vemos a las diez. ¡Acordate de la ropa abrigada!', a:['Det skal jeg huske. Vi ses på lørdag!','Det jeg skal huske.','Jeg skal huske meg det.'], esA:'Me voy a acordar. ¡Nos vemos el sábado!', why:['V2: «Det skal jeg huske» — el verbo va segundo.','«Å huske» no es reflexivo: Jeg skal huske det.'] } ] }
+    { n:'Da ses vi klokka ti. Husk varme klær!', es:'Entonces nos vemos a las diez. ¡Acordate de la ropa abrigada!', a:['Det skal jeg huske. Vi ses på lørdag!','Det jeg skal huske.','Jeg skal huske meg det.'], esA:'Me voy a acordar. ¡Nos vemos el sábado!', why:['V2: «Det skal jeg huske» — el verbo va segundo.','«Å huske» no es reflexivo: Jeg skal huske det.'] } ] },
+  { l:4, who:'👨‍💼', name:'Magnus', title:'Jobbintervju · entrevista de trabajo', kultur:'Janteloven: en Noruega fanfarronear cae mal. En una entrevista se valora lo concreto y modesto… y al jefe se lo tutea.', turns:[
+    { n:'Velkommen! Fortell litt om deg selv.', es:'¡Bienvenido/a! Contame un poco sobre vos.', a:['Jeg heter Alex og har jobbet som kokk i seks år.','Jeg heter Alex og jobber som kokk siden seks år.','Jeg heter Alex og har jobbet som en kokk for seks år.'], esA:'Me llamo Alex y trabajo de cocinero/a hace seis años.', why:['Algo que empezó y sigue: «har jobbet … i seks år». «siden» va con un momento (siden 2019), no con una duración.','Con profesiones no va artículo: «som kokk». Y «for seks år siden» = hace seis años (algo ya terminado).'] },
+    { n:'Hvorfor søker du på denne stillingen?', es:'¿Por qué te postulás a este puesto?', a:['Fordi jeg liker å jobbe med mennesker, og jeg vil lære mer.','Fordi jeg liker å jobbe med mennesker, og jeg vil lærer mer.','Fordi liker jeg å jobbe med mennesker, og jeg vil lære mer.'], esA:'Porque me gusta trabajar con gente y quiero aprender más.', why:['Después de un modal (vil, kan, må) va el infinitivo: vil lære.','Después de «fordi» no hay inversión: fordi jeg liker.'] },
+    { n:'Hva er dine sterke sider?', es:'¿Cuáles son tus puntos fuertes?', a:['Jeg er ganske strukturert, og jeg samarbeider godt med andre.','Jeg er den beste kokken i hele verden!','Jeg er ganske strukturert, og jeg samarbeider god med andre.'], esA:'Soy bastante organizado/a y trabajo bien en equipo.', why:['Janteloven 😅: en Noruega esto suena muy fanfarrón. Mejor algo concreto y modesto.','Para decir CÓMO hacés algo va el adverbio «godt», no «god».'] },
+    { n:'Kan du jobbe i helgene?', es:'¿Podés trabajar los fines de semana?', a:['Ja, det kan jeg, men helst ikke hver helg.','Ja, det jeg kan, men helst ikke hver helg.','Ja, men jeg ikke kan jobbe hver helg.'], esA:'Sí, puedo, aunque preferiría que no fuera todos los fines de semana.', why:['V2: si empezás con «det», el verbo va segundo → «det kan jeg».','En oración principal «ikke» va después del verbo: jeg kan ikke.'] },
+    { n:'Takk for at du kom. Vi tar kontakt i løpet av uka.', es:'Gracias por venir. Te contactamos durante la semana.', a:['Takk for meg! Jeg ser fram til å høre fra dere.','Takk for maten! Jeg ser fram til å høre fra dere.','Takk for meg! Jeg ser fram til å hører fra dere.'], esA:'¡Gracias a ustedes! Espero tener noticias suyas.', why:['«Takk for maten» es solo después de comer. Al irte de una visita o reunión: «Takk for meg».','Después de «å» va el infinitivo: å høre.'] } ] },
+  { l:4, who:'👨‍🦳', name:'Erik', title:'Ring utleieren · llamar al dueño', kultur:'En Noruega el depósito (depositum) suele ser de hasta 6 meses y va a una cuenta a tu nombre. Pedí siempre la «husleiekontrakt» por escrito.', turns:[
+    { n:'Hallo, det er Erik.', es:'Hola, habla Erik.', a:['Hei, det er Alex i andre etasje. Jeg ringer fordi ovnen ikke virker.','Hei, det er Alex i andre etasje. Jeg ringer fordi ovnen virker ikke.','Hei, det er Alex i andre etasje. Jeg ringer fordi virker ikke ovnen.'], esA:'Hola, soy Alex, del segundo piso. Llamo porque la estufa no funciona.', why:['En la subordinada (fordi, at, hvis) «ikke» va ANTES del verbo: fordi ovnen ikke virker.','Después de «fordi» no hay inversión: sujeto + ikke + verbo.'] },
+    { n:'Å nei. Hvor lenge har den vært ødelagt?', es:'Uy, no. ¿Desde cuándo está rota?', a:['Siden i går kveld. Det er veldig kaldt i leiligheten.','Siden i går kveld. Det er veldig kald i leiligheten.','Siden i går kveld. Leiligheten har veldig kaldt.'], esA:'Desde anoche. Hace mucho frío en el departamento.', why:['Con «det er» el adjetivo va en neutro: kaldt.','Calco del español. En noruego: «Det er kaldt i leiligheten».'] },
+    { n:'Jeg kan sende en elektriker i morgen. Passer det klokka ni?', es:'Puedo mandar un electricista mañana. ¿Te viene bien a las nueve?', a:['Det passer dessverre dårlig. Går det an etter klokka tre?','Det er dessverre ikke passende. Går det an etter klokka tre?','Det passer dessverre dårlig. Kan han kommer etter klokka tre?'], esA:'Lamentablemente no me viene bien. ¿Se puede después de las tres?', why:['«passende» = apropiado: suena a que la propuesta fue de mala educación. Lo natural: «Det passer dårlig».','Modal + infinitivo: kan han komme.'] },
+    { n:'Ja, det går fint. Har du prøvd å skru den av og på?', es:'Sí, no hay problema. ¿Probaste apagarla y prenderla?', a:['Ja, flere ganger, men det hjalp ikke.','Ja, flere ganger, men det hjelpte ikke.','Ja, mange gang, men det hjalp ikke.'], esA:'Sí, varias veces, pero no sirvió.', why:['«å hjelpe» es irregular: el pasado es «hjalp».','Plural: mange ganger / flere ganger.'] },
+    { n:'Beklager bryet! Han kommer i morgen ettermiddag.', es:'¡Perdón por la molestia! Él va mañana a la tarde.', a:['Supert, tusen takk for at du ordnet det så fort!','Supert, tusen takk for du ordnet det så fort!','Supert, tusen takk at du ordnet det så fort!'], esA:'¡Genial, mil gracias por arreglarlo tan rápido!', why:['Cuando sigue una oración se dice «takk for at …».','Falta «for»: takk for at …'] } ] }
+];
+
+// Prueba de nivel: ítems fijos por área y nivel (a[0] es la correcta; au = se escucha sin ver el texto)
+const TEST = [
+  { k:'post', l:1, q:'det gule huset', es:'¿Qué casa es?', a:['la casa amarilla','la casa verde','la casa roja','la casa azul'] },
+  { k:'post', l:1, q:'det hvite huset', es:'¿Qué casa es?', a:['la casa blanca','la casa negra','la casa marrón','la casa violeta'] },
+  { k:'post', l:2, q:'Butikken ligger overfor banken.', es:'¿Dónde está la tienda?', a:['Enfrente del banco.','Al lado del banco.','Detrás del banco.','Dentro del banco.'] },
+  { k:'post', l:2, q:'Kafeen er mellom kirken og skolen.', es:'¿Dónde está el café?', a:['Entre la iglesia y la escuela.','Enfrente de la iglesia y de la escuela.','A la izquierda de la iglesia.','Lejos de la escuela.'] },
+  { k:'post', l:3, q:'«la casita azul»', es:'¿Cuál es correcta?', a:['det lille blå huset','den lille blå huset','det lite blått huset','et lille blå huset'], tip:'Forma definida con adjetivo: det + adjetivo en -e + huset. «liten» → «lille».' },
+  { k:'post', l:3, q:'«los autos rojos»', es:'¿Cuál es correcta?', a:['de røde bilene','de rød bilene','den røde bilen','de rødt bilene'], tip:'Plural definido: de + adjetivo en -e + bilene.' },
+  { k:'post', l:4, q:'Hun bor i det grønne huset rett bak biblioteket, ikke det ved siden av banken.', es:'¿Dónde vive ella?', au:1, a:['En la casa verde detrás de la biblioteca.','En la casa verde al lado del banco.','En la casa gris enfrente de la biblioteca.','Entre la biblioteca y el banco.'] },
+  { k:'post', l:4, q:'Pakken skal til huset på hjørnet, til høyre for det gamle hotellet.', es:'¿Adónde va el paquete?', au:1, a:['A la casa de la esquina, a la derecha del hotel viejo.','A la casa de la esquina, a la izquierda del hotel nuevo.','Al hotel viejo de la esquina.','A la casa enfrente del hotel viejo.'] },
+  { k:'klaer', l:1, q:'Ta på deg lua!', es:'¿Qué te ponés?', a:['🧢','🧣','🧤','🥾'] },
+  { k:'klaer', l:1, q:'Husk vottene!', es:'¿Qué no te tenés que olvidar?', a:['🧤','🧦','🧣','👖'] },
+  { k:'klaer', l:2, q:'«la campera roja»', es:'¿Cuál es correcta?', a:['den røde jakka','det røde jakka','den rød jakka','den røde jakke'], tip:'den + adjetivo en -e + forma definida: den røde jakka.' },
+  { k:'klaer', l:2, q:'«la bufanda azul» (et skjerf)', es:'¿Cuál es correcta?', a:['det blå skjerfet','den blå skjerfet','det blått skjerfet','det blå skjerf'], tip:'Palabra «et» → det … skjerfet. «blå» no cambia.' },
+  { k:'klaer', l:3, q:'Det er minus tjue grader. Du trenger votter, men ikke solbriller.', es:'¿Qué llevás?', a:['🧤 sí · 🕶️ no','🕶️ sí · 🧤 no','🧤 y 🕶️','Ninguno de los dos'] },
+  { k:'klaer', l:3, q:'«Tenés una bufanda linda.»', es:'¿Cuál es correcta?', a:['Du har et fint skjerf.','Du har en fin skjerf.','Du har et fin skjerf.','Du har fint skjerf.'], tip:'Indefinido neutro: et + adjetivo con -t: et fint skjerf.' },
+  { k:'klaer', l:4, q:'Ta på deg de tykke ullsokkene, men la den nye jakka ligge – den er for tynn.', es:'¿Qué te dice Ingrid?', au:1, a:['Medias gruesas de lana, sin la campera nueva.','Medias finitas y la campera nueva.','La campera nueva y medias gruesas.','Ni medias ni campera.'] },
+  { k:'klaer', l:4, q:'Hvis det slutter å regne, trenger du ikke paraplyen likevel.', es:'¿Qué te dice Ingrid?', au:1, a:['Si para de llover, al final no vas a necesitar el paraguas.','Si empieza a llover, necesitás el paraguas.','Aunque llueva, no necesitás paraguas.','Va a llover: llevá el paraguas igual.'] },
+  { k:'troll', l:1, q:'«Hoy hace frío.»', es:'¿Cuál está bien ordenada?', a:['I dag er det kaldt.','I dag det er kaldt.','I dag kaldt er det.','Det i dag er kaldt.'], tip:'V2: el verbo va segundo → «I dag er det».' },
+  { k:'troll', l:1, q:'«¿Dónde vivís?»', es:'¿Cuál está bien ordenada?', a:['Hvor bor du?','Hvor du bor?','Du bor hvor?','Bor hvor du?'] },
+  { k:'troll', l:2, q:'«Mañana no puedo trabajar.»', es:'¿Cuál está bien ordenada?', a:['I morgen kan jeg ikke jobbe.','I morgen jeg kan ikke jobbe.','I morgen kan jeg jobbe ikke.','Jeg ikke kan jobbe i morgen.'], tip:'Inversión (kan jeg) + modal + ikke + infinitivo.' },
+  { k:'troll', l:2, q:'«Él nunca tomó café.»', es:'¿Cuál está bien ordenada?', a:['Han har aldri drukket kaffe.','Han aldri har drukket kaffe.','Han har drukket aldri kaffe.','Aldri han har drukket kaffe.'], tip:'«aldri» va donde iría «ikke»: har aldri drukket.' },
+  { k:'troll', l:3, q:'«Ella dice que no tiene tiempo.»', es:'¿Cuál está bien ordenada?', a:['Hun sier at hun ikke har tid.','Hun sier at hun har ikke tid.','Hun sier at ikke hun har tid.','Hun sier at har hun ikke tid.'], tip:'En la subordinada «ikke» va antes del verbo: at hun ikke har.' },
+  { k:'troll', l:3, q:'«Si llueve, nos quedamos en casa.»', es:'¿Cuál está bien ordenada?', a:['Hvis det regner, blir vi hjemme.','Hvis det regner, vi blir hjemme.','Hvis regner det, blir vi hjemme.','Hvis det regner, blir hjemme vi.'], tip:'Subordinada primero → la principal empieza con el verbo.' },
+  { k:'troll', l:4, q:'«Me pregunto si él ya llegó.»', es:'¿Cuál es correcta?', a:['Jeg lurer på om han allerede har kommet.','Jeg lurer på hvis han allerede har kommet.','Jeg lurer på om han har allerede kommet.','Jeg lurer på om har han allerede kommet.'], tip:'Pregunta indirecta con «om»; en la subordinada el adverbio va antes del verbo.' },
+  { k:'troll', l:4, q:'«Él lava su (propio) auto.»', es:'¿Cuál es correcta?', a:['Han vasker bilen sin.','Han vasker bilen hans.','Han vasker sin bilen.','Han vasker hans bil sin.'], tip:'«sin» = su propio (del sujeto). «bilen hans» = el auto de otro.' }
 ];
