@@ -1097,24 +1097,30 @@ function closeModal() { $('#modal').classList.add('hidden'); if (mq.length) { co
 const nivel = () => S.xp < 150 ? 'A1' : S.xp < 450 ? 'A2' : S.xp < 900 ? 'A2+' : S.xp < 1500 ? 'B1' : 'B1+';
 function skyClass() { const t = S.t; return t < 540 || t >= 960 ? 'night' : t < 630 || t >= 870 ? 'dusk' : 'day'; }
 
+/* tocar una tarea te lleva al lugar y abre lo que hace falta */
+async function goDo(place, fn) {
+  if (place && S.place !== place) { await go(place); if (dlgOpen) return; }
+  if (fn) fn();
+}
+const toThread = th => () => { openPhone('meld'); phoneTh = th; S.unread[th] = 0; drawPhone(); };
 function goals() {
   const G = [], now = abs();
-  for (const a of S.appts.filter(a => !a.done && !a.missed && a.end >= now).sort((x, y) => x.T - y.T).slice(0, 2)) G.push(['📅', a.no + ' · ' + whenNo(a.T), a.es + ' · ' + whenEs(a.T) + ' · ' + D.PLACES[a.place].no]);
+  for (const a of S.appts.filter(a => !a.done && !a.missed && a.end >= now).sort((x, y) => x.T - y.T).slice(0, 2)) G.push(['📅', a.no + ' · ' + whenNo(a.T), a.es + ' · ' + whenEs(a.T) + ' · ' + D.PLACES[a.place].no, () => goDo(a.place)]);
   const sh = todayShift();
-  if (sh && !S.shiftLog[S.day] && !S.excused[S.day]) G.push(['☕', 'Jobb ' + hm(sh.f) + '–' + hm(sh.t), 'Turno en Kafé Måken (' + hm(sh.f) + '–' + hm(sh.t) + ')']);
+  if (sh && !S.shiftLog[S.day] && !S.excused[S.day]) G.push(['☕', 'Jobb ' + hm(sh.f) + '–' + hm(sh.t), 'Turno en Kafé Måken (' + hm(sh.f) + '–' + hm(sh.t) + ')', () => goDo('kafe')]);
   if (S.sick && S.day <= S.sick.to) {
-    if (sh && !S.excused[S.day] && !S.shiftLog[S.day]) G.push(['📞', 'Ring Ingrid', 'Avisale que estás enfermo/a (📱 → Telefon)']);
-    if (S.flags.legeFor !== S.sick.from) G.push(['📞', 'Ring legekontoret', 'Pedí turno con el médico (📱 → Telefon)']);
+    if (sh && !S.excused[S.day] && !S.shiftLog[S.day]) G.push(['📞', 'Ring Ingrid', 'Avisale que estás enfermo/a', () => call('ingrid')]);
+    if (S.flags.legeFor !== S.sick.from) G.push(['📞', 'Ring legekontoret', 'Pedí turno con el médico', () => call('lege')]);
   }
-  if (S.flags.komfyr === 'broken' && !S.appts.some(a => a.k === 'elektriker' && !a.done)) G.push(['📞', 'Ring Leif Elektro', 'La cocina no anda: llamá al electricista']);
-  for (const th in S.pend) G.push(['💬', 'Svar ' + thWho(th).n, 'Respondé el mensaje (📱 → Meldinger)']);
-  if (S.req) G.push(['🛒', 'Handle: ' + listNo(S.req.items), 'Comprá lo que te pidió ' + S.pname + ' en Matbua']);
-  if (!S.job && !['sent', 'invited'].includes(S.apps.kafe)) G.push(['💼', 'Finn en jobb', 'Buscá avisos en 📱 → Jobb o en la biblioteca']);
+  if (S.flags.komfyr === 'broken' && !S.appts.some(a => a.k === 'elektriker' && !a.done)) G.push(['📞', 'Ring Leif Elektro', 'La cocina no anda: llamá al electricista', () => call('leif')]);
+  for (const th in S.pend) G.push(['💬', 'Svar ' + thWho(th).n, 'Respondé el mensaje', toThread(th)]);
+  if (S.req) G.push(['🛒', 'Handle: ' + listNo(S.req.items), 'Comprá lo que te pidió ' + S.pname + ' en Matbua', () => goDo('butikk', openShop)]);
+  if (!S.job && !['sent', 'invited'].includes(S.apps.kafe)) G.push(['💼', 'Finn en jobb', 'Mirá los avisos de trabajo', () => openPhone('jobb')]);
   const bill = S.bills.find(b => !b.paid);
-  if (bill) G.push(['💳', 'Betal: ' + bill.no + ' (' + bill.amount + ' kr)', 'Pagalo en 📱 → Bank antes del día ' + bill.due]);
-  if (S.t >= 960 && S.t < 1260 && !S.dinner[S.day] && partnerHome()) G.push(['🍝', 'Lag middag', 'Cociná algo para cenar con ' + S.pname]);
-  if (S.mail.some(m => !m.read)) G.push(['📬', 'Sjekk postkassen', 'Tenés cartas sin leer (en casa)']);
-  if (S.t >= 1260) G.push(['🛏️', 'Gå og legg deg', 'Ya es tarde: andá a dormir en casa']);
+  if (bill) G.push(['💳', 'Betal: ' + bill.no + ' (' + bill.amount + ' kr)', 'Pagalo antes del día ' + bill.due, () => openPhone('bank')]);
+  if (S.t >= 960 && S.t < 1260 && !S.dinner[S.day] && partnerHome()) G.push(['🍝', 'Lag middag', 'Cociná algo para cenar con ' + S.pname, () => goDo('hjem', openCook)]);
+  if (S.mail.some(m => !m.read)) G.push(['📬', 'Sjekk postkassen', 'Tenés cartas sin leer', () => goDo('hjem', openMail)]);
+  if (S.t >= 1260) G.push(['🛏️', 'Gå og legg deg', 'Ya es tarde: andá a dormir', () => goDo('hjem')]);
   return G.slice(0, 5);
 }
 function actions() {
@@ -1183,9 +1189,10 @@ function render() {
     h('div', { class: 'pe' }, pl.e), h('div', { class: 'pn' }, h('b', {}, pl.no), h('small', {}, pl.sub + (S.lvl === 1 ? ' · ' + pl.es : ''))),
     people.length ? h('div', { class: 'people' }, people.map(k => { const w = whoOf(k); return h('button', { class: 'person', onclick: () => talk(k) }, h('span', { class: 'pem' }, w.e), h('span', {}, w.n), S.talked[k] ? null : h('i', {}, '💬')); })) : h('div', { class: 'empty' }, S.place === 'hjem' ? 'No hay nadie en casa.' : 'No ves a nadie conocido.'));
   const G = goals();
-  const gl = h('section', { class: 'card goals' }, h('h4', {}, 'I dag · para hacer'), G.length ? G.map(([e, no, es]) => h('div', { class: 'goal' }, h('span', {}, e), h('div', {}, h('b', {}, no), h('small', {}, es)))) : h('p', { class: 'small' }, 'Nada urgente. Viví tu día: salí, charlá, comprá, cociná.'));
+  const gl = h('section', { class: 'card goals' }, h('h4', {}, 'I dag · para hacer'), G.length ? G.map(([e, no, es, fn]) => h('button', { class: 'goal', onclick: fn || null }, h('span', {}, e), h('div', {}, h('b', {}, no), h('small', {}, es)), fn ? h('i', { class: 'gar' }, '›') : null)) : h('p', { class: 'small' }, 'Nada urgente. Viví tu día: salí, charlá, comprá, cociná.'));
   const AC = actions();
-  if (!AC.length) AC.push({ e: '🤷', no: 'Ingenting å gjøre her nå', es: 'Acá no hay nada para hacer ahora. Esperá ⏳ o andá a otro lugar 🗺️', fn: openMap });
+  if (S.place !== 'hjem') AC.push({ e: '🏠', no: 'Gå hjem', es: 'Volver a casa (' + walkMin(S.place, 'hjem') + ' min caminando)', fn: () => go('hjem') });
+  AC.push({ e: '🗺️', no: 'Gå et annet sted', es: 'Ir a otro lugar del pueblo', fn: openMap });
   const acts = h('section', { class: 'acts' }, AC.map(a => h('button', { class: 'act' + (a.pri === 2 ? ' pri' : a.pri === 1 ? ' hi' : ''), onclick: a.fn }, h('span', { class: 'ae' }, a.e), h('span', {}, h('b', {}, a.no), h('small', {}, a.es)))));
   const dock = h('nav', { class: 'dock' },
     h('button', { onclick: () => openPhone() }, h('span', {}, '📱'), 'Telefon', unread ? h('i', { class: 'badge' }, unread) : null),

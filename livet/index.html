@@ -64,7 +64,10 @@ body.day .scene{color:var(--ink);background:rgba(255,255,255,.45)}
 .person:active{transform:scale(.96)}
 .empty{margin-top:12px;font-size:14px;opacity:.8}
 .goals h4{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:var(--mut)}
-.goal{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line)}
+.goal{display:flex;gap:10px;align-items:center;padding:8px 2px;border-top:1px solid var(--line);width:100%;text-align:left}
+.goal>div{flex:1}
+.goal .gar{font-style:normal;font-size:24px;color:var(--acc);font-weight:900}
+.goal:active{background:rgba(47,111,220,.08)}
 .goal:first-of-type{border-top:0}
 .goal>span{font-size:20px;line-height:1.1}
 .goal b{display:block;font-size:15px}
