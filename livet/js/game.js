@@ -35,7 +35,7 @@ const DEF = {
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
 const saveLocal = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-let cloudDoc = null, cloudOK = false, cloudQ = Promise.resolve(), cTts = null;
+let cloudDoc = null, cloudOK = false, cloudQ = Promise.resolve(), cTts = null, sampleFn = null;
 const prog = (s = S) => (s.day || 1) * 1440 + (s.t || 0) + (s.xp || 0);
 function save() {
   S.ts = Date.now(); saveLocal();
@@ -44,6 +44,7 @@ function save() {
 async function cloudInit() {
   const C = window.claude; if (!C || typeof C.use !== 'function') return;
   try { C.use('tts').then(t => { cTts = t || null; }, () => {}); } catch (e) {}
+  try { C.use('sample').then(s => { sampleFn = typeof s === 'function' ? s : null; }, () => {}); } catch (e) {}
   try {
     const [db, user] = await Promise.all([C.use('db'), C.use('user')]);
     if (!db || !user) return;
@@ -413,7 +414,7 @@ async function dialog(cfg) {
   const log = h('div', { class: 'dlog' }), ctl = h('div', { class: 'dctl' });
   const sub = h('small', { id: 'dsub' }, cfg.sub || '');
   L.append(h('div', { class: 'dhead' }, h('span', { class: 'de' }, cfg.e || '💬'), h('div', { class: 'dti' }, h('b', {}, cfg.title), sub), cfg.tools || null), log, ctl);
-  const ctx = { log, ctl, sub, res: { ok: 0, bad: 0, help: 0, v: {} }, cfg };
+  const ctx = { log, ctl, sub, res: { ok: 0, bad: 0, help: 0, v: {} }, cfg, hist: [], lastWho: null, next: null };
   const q = [...cfg.nodes];
   while (q.length) {
     let n = q.shift();
@@ -424,7 +425,7 @@ async function dialog(cfg) {
     if (n.nar) { addLine(ctx, h('div', { class: 'nar' }, n.nar)); if (needCont(q[0])) await cont(ctx); continue; }
     if (n.me) { addMe(ctx, n.me); say(n.me); if (needCont(q[0])) await cont(ctx); continue; }
     if (n.ch) { const o = await chooseNode(ctx, n); if (o && o.then) q.unshift(...o.then); continue; }
-    if (n.w) { await writeNode(ctx, n); continue; }
+    if (n.w) { ctx.next = q[0]; const wr = await writeNode(ctx, n); if (wr && wr.insert) q.unshift(...wr.insert); continue; }
   }
   if (!cfg.noEnd) await cont(ctx, cfg.end || 'Seguir ▸');
   L.classList.add('hidden'); dlgOpen = false;
@@ -434,7 +435,7 @@ async function dialog(cfg) {
 const needCont = nx => !nx || typeof nx === 'function' || nx.say || nx.nar || nx.me || (nx.fx && !nx.ch && !nx.w);
 function scrollEnd(ctx) { requestAnimationFrame(() => { ctx.log.scrollTop = ctx.log.scrollHeight; }); }
 function addLine(ctx, el) { ctx.log.append(el); scrollEnd(ctx); return el; }
-function addMe(ctx, txt, note) { return addLine(ctx, h('div', { class: 'me' }, h('div', { class: 'mb' }, txt, note || null))); }
+function addMe(ctx, txt, note) { if (ctx.hist) ctx.hist.push([S.name || 'Yo', txt]); return addLine(ctx, h('div', { class: 'me' }, h('div', { class: 'mb' }, txt, note || null))); }
 function cont(ctx, label = '▸') {
   return new Promise(res => { ctx.ctl.innerHTML = ''; const b = h('button', { class: 'btn big', onclick: () => { ctx.ctl.innerHTML = ''; res(); } }, label); ctx.ctl.append(b); });
 }
@@ -448,6 +449,7 @@ function sayNode(ctx, n, nx) {
     es && S.lvl > 1 ? h('button', { class: 'mini', onclick: e => { es.classList.toggle('hidden'); ctx.res.help++; } }, 'ES') : null,
     hid ? h('button', { class: 'mini', onclick: () => { txt.classList.remove('blur'); ctx.res.help++; } }, 'Ver texto') : null);
   addLine(ctx, h('div', { class: 'bub' }, h('div', { class: 'bwho' }, who.e), h('div', { class: 'bbody' }, h('div', { class: 'bname' }, who.n), txt, es, tools)));
+  ctx.hist.push([who.n, n.no]); if (!/^Steg/.test(who.n)) ctx.lastWho = n.say;
   say(n.no);
   if (needCont(nx)) return cont(ctx);
   return Promise.resolve();
@@ -520,9 +522,23 @@ function writeNode(ctx, n) {
       if (model) extra.append(h('button', { class: 'mini', type: 'button', onclick: () => finish('skip', '') }, '🤷 No sé'));
       ctx.ctl.append(row, extra, fb);
       setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch (e) {} }, 50);
-      const go = () => {
-        const txt = inp.value.trim(); const r = checkWrite(txt, w);
+      let busy = false;
+      const go = async () => {
+        if (busy) return;
+        const txt = inp.value.trim(); let r = checkWrite(txt, w);
         if (r.g === 'empty') { inp.classList.add('shake'); setTimeout(() => inp.classList.remove('shake'), 400); return; }
+        const free = w.num == null && !w.check && !w.any;
+        if (free && (r.g === 'bad' || (r.g === 'own' && fold(txt).split(' ').length >= 4))) {
+          if (sampleFn) {
+            busy = true; send.disabled = true; inp.disabled = true;
+            fb.className = 'fb think'; fb.textContent = '🤔 ' + (ctx.lastWho ? whoOf(ctx.lastWho).n : 'El juego') + ' está leyendo lo que escribiste…';
+            const a = await aiJudge(ctx, w, txt);
+            busy = false; send.disabled = false; inp.disabled = false; fb.className = 'fb hidden';
+            if (a && a.ok) return finish('ai', txt, { fix: a.fixed, tip: a.tip, insert: a.reply && ctx.lastWho ? [{ say: ctx.lastWho, no: a.reply, es: a.reply_es || '' }] : null });
+            if (a && !a.ok) r = { g: 'bad', fb: a.tip || 'No se entiende bien.', model: a.fixed || model };
+            if (!a && r.g === 'bad' && looksNorsk(txt)) return finish('free', txt, r);
+          } else if (r.g === 'bad' && looksNorsk(txt)) return finish('free', txt, r);
+        }
         if (r.g === 'bad') {
           tries++; sfx('bad');
           if (tries === 1) { ctx.res.bad++; S.miss.unshift({ no: txt, why: 'Mejor: ' + (r.model || model || ''), d: S.day }); S.miss = S.miss.slice(0, 40); }
@@ -543,19 +559,48 @@ function writeNode(ctx, n) {
       if (g === 'ok') { note = h('div', { class: 'mnote ok' }, '✓ ' + (r.fb || pick(['¡Perfecto!', '¡Muy bien!', '¡Exacto!']))); sfx('ok'); ctx.res.ok++; S.xp += 6; say(txt); }
       else if (g === 'close') { note = h('div', { class: 'mnote ok' }, '✓ Casi perfecto → ', h('b', {}, r.fix || mdl)); sfx('ok'); ctx.res.ok++; S.xp += 4; say(r.fix || mdl); }
       else if (g === 'own') { note = h('div', { class: 'mnote ok' }, '✓ ¡Se entiende!' + (mdl ? ' Otra forma: ' : ''), mdl ? h('b', {}, mdl) : null); sfx('ok'); ctx.res.ok++; S.xp += 5; say(txt); }
+      else if (g === 'ai') { const same = !r.fix || fold(r.fix) === fold(txt); note = h('div', { class: 'mnote ok' }, same ? '✓ ¡Perfecto!' : '✓ ¡Se entiende! Mejor así: ', same ? null : h('b', {}, r.fix), r.tip ? h('div', { class: 'tip' }, '💡 ' + r.tip) : null); sfx('ok'); ctx.res.ok++; S.xp += 7; say(r.fix || txt); }
+      else if (g === 'free') { note = h('div', { class: 'mnote ok' }, '✓ Se entiende. Una forma de decirlo: ', h('b', {}, mdl)); sfx('ok'); ctx.res.ok++; S.xp += 4; say(txt); }
       else if (g === 'skip') { ctx.res.bad++; txt = mdl; note = h('div', { class: 'mnote' }, '🤷 Así se dice. Repetilo en voz alta.'); say(mdl); }
       else { note = h('div', { class: 'mnote bad' }, '✗ ' + (r.fb ? r.fb + ' ' : ''), mdl ? h('span', {}, 'Así: ', h('b', {}, mdl)) : null); if (mdl) say(mdl); }
-      if (mdl && !w.any) { const k = mdl; S.phr[k] = S.phr[k] || { ok: 0, bad: 0, es: w.es || '' }; if (g === 'ok' || g === 'close' || g === 'own') S.phr[k].ok++; else S.phr[k].bad++; }
+      const good = ['ok', 'close', 'own', 'ai', 'free'].includes(g);
+      if (mdl && !w.any) { const k = g === 'ai' && r.fix ? r.fix : mdl; S.phr[k] = S.phr[k] || { ok: 0, bad: 0, es: w.es || '' }; if (good) S.phr[k].ok++; else S.phr[k].bad++; }
       if (w.store) ctx.res.v[w.store] = txt;
       addMe(ctx, txt || '…', note);
       if (w.after) w.after(ctx.res, g, txt, r);
       ctx.ctl.innerHTML = '';
-      resolve(g);
+      resolve({ g, insert: r.insert || null });
     };
     draw();
   });
 }
 const sampleN = (a, n) => shuffle(a).slice(0, n);
+
+/* ---------- Claude lee lo que escribís (solo dentro de Claude) ---------- */
+const NO_WORDS = new Set(['jeg', 'du', 'er', 'og', 'i', 'paa', 'det', 'har', 'ikke', 'en', 'et', 'ei', 'med', 'til', 'for', 'som', 'vi', 'han', 'hun', 'meg', 'deg', 'kan', 'skal', 'vil', 'min', 'mi', 'mitt', 'naa', 'ja', 'nei', 'hei', 'takk', 'bor', 'heter', 'fra', 'her', 'der', 'at', 'av', 'den', 'de', 'saa', 'ogsaa', 'var', 'liker', 'gjerne']);
+const looksNorsk = t => { const ws = fold(t).split(' ').filter(Boolean); return ws.length >= 3 && ws.filter(x => NO_WORDS.has(x)).length >= 2; };
+const LVL_NAME = { 1: 'A1–A2 (recién llegado)', 2: 'A2', 3: 'B1' };
+async function aiJudge(ctx, w, txt) {
+  if (!sampleFn) return null;
+  const npc = ctx.lastWho ? whoOf(ctx.lastWho).n : 'la otra persona';
+  const hist = ctx.hist.slice(-8).map(([a, b]) => a + ': ' + b).join('\n');
+  const nx = ctx.next && ctx.next.say ? whoOf(ctx.next.say).n + ' va a decir después: «' + ctx.next.no + '»' : 'Después la conversación sigue.';
+  const prompt = 'Sos el motor de conversación de un juego de vida en Noruega para aprender noruego bokmål. El jugador se llama ' + (S.name || 'el jugador') + ', habla español rioplatense y su nivel es ' + LVL_NAME[S.lvl] + '.\n'
+    + 'Escena: ' + ctx.cfg.title + (ctx.cfg.sub ? ' (' + ctx.cfg.sub + ')' : '') + '.\nConversación hasta ahora:\n' + hist + '\n\n'
+    + 'Consigna que tenía el jugador: «' + (w.lab || w.es || '') + '». Respuesta de ejemplo (NO es la única válida): «' + (w.model || '') + '».\n'
+    + 'El jugador escribió: «' + txt + '»\n\n'
+    + 'Evaluá con generosidad, como una persona noruega amable: si se entiende y tiene sentido en esta conversación, ok=true aunque diga algo distinto al ejemplo o tenga errores. ok=false solo si no se entiende, no es noruego o no tiene nada que ver.\n'
+    + nx + ' Tu "reply" no debe contradecir ni repetir esa línea.\n'
+    + 'Respondé SOLO con JSON, sin texto alrededor:\n'
+    + '{"ok":true|false,"fixed":"la frase del jugador corregida en bokmål natural, manteniendo SU idea y SUS datos (vacío si no se entiende)","tip":"si hubo errores, máximo 2 frases cortas en español rioplatense explicando el más importante; vacío si está perfecto","reply":"si el jugador contó algo nuevo o personal, una frase corta y simple en noruego (nivel ' + LVL_NAME[S.lvl] + ') que ' + npc + ' diría reaccionando a eso, sin hacer preguntas nuevas; si no, vacío","reply_es":"traducción de reply al español"}';
+  try {
+    const r = await sampleFn(prompt, { modelTier: 'quick', cache: false });
+    const m = String((r && r.text) || '').match(/\{[\s\S]*\}/); if (!m) return null;
+    const j = JSON.parse(m[0]);
+    const s = v => typeof v === 'string' ? v.trim().slice(0, 300) : '';
+    return { ok: !!j.ok, fixed: s(j.fixed), tip: s(j.tip), reply: s(j.reply), reply_es: s(j.reply_es) };
+  } catch (e) { if (e && e.code === 'not_granted') sampleFn = null; return null; }
+}
 const FX = {
   buyCoffee() { S.kr -= 39; addTx('Kafé Måken', -39); S.mood = clamp(S.mood + 5); S.en = clamp(S.en + 8); did('tok', 'en kaffe på kafeen'); }
 };
@@ -1352,5 +1397,5 @@ function boot() {
 document.addEventListener('click', unlockVoice, { once: true });
 boot();
 cloudInit();
-window.__nl = { get S() { return S; }, set S(v) { S = v; }, advance, render, talk, shift, todayShift, checkWrite, parseOrder, orderText, apply, sleep, openShop, cook, go, abs, at, save, tick, D, npcsAt, CALLS, call, interview: () => interview(S.appts.find(a => a.k === 'intervju')) };
+window.__nl = { setSample(f) { sampleFn = f; }, get S() { return S; }, set S(v) { S = v; }, advance, render, talk, shift, todayShift, checkWrite, parseOrder, orderText, apply, sleep, openShop, cook, go, abs, at, save, tick, D, npcsAt, CALLS, call, interview: () => interview(S.appts.find(a => a.k === 'intervju')) };
 })();
