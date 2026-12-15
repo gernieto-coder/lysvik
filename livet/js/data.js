@@ -323,5 +323,42 @@ const PTALK = [
           { no: 'Ja, klokka er tre.', es: 'Sí, son las tres.', ok: 0, why: 'Hablaba de lo temprano que oscurece.' }] }]
 ];
 
-return { DAYS, DAYS_ES, PLACES, NPCS, MENU, MODS, CUSTOMERS, CAFE_TALK, BOSS_TASKS, BOSS_ICONS, SECTIONS, PRODUCTS, ACTIONS, RECIPES, SNACKS, JOBS, NEWS, WEATHER, TALK, PTALK };
+/* ---------- libros cortitos de la biblioteca (lectura + comprensión) ---------- */
+const BOKER = [
+  { t: 'Dugnad', no: ['I Norge er det vanlig med dugnad.', 'Det betyr at naboene jobber sammen, gratis.', 'De rydder i hagen, maler gjerdet eller vasker trappa.', 'Etterpå drikker alle kaffe og spiser vafler sammen.'],
+    es: 'En Noruega es común la «dugnad»: los vecinos trabajan juntos, gratis. Ordenan el jardín, pintan la cerca o limpian la escalera. Después todos toman café y comen waffles juntos.',
+    q: [['¿Qué es una dugnad?', 'Trabajo entre vecinos, sin cobrar.', 'Una fiesta con baile.', 'Un impuesto del municipio.'], ['¿Qué hacen al final?', 'Toman café y comen waffles.', 'Se van a dormir temprano.', 'Pagan una cuota.']],
+    w: 'Hos oss hjelper naboene også hverandre.' },
+  { t: 'Allemannsretten', no: ['I Norge har alle rett til å gå på tur i skogen og på fjellet.', 'Det gjelder også på privat land.', 'Du kan telte én natt, men ikke for nær hus og hytter.', 'Husk å ta med søpla di hjem!'],
+    es: 'En Noruega todos tienen derecho a caminar por el bosque y la montaña, también en tierras privadas. Podés acampar una noche, pero no muy cerca de casas o cabañas. ¡Acordate de llevarte tu basura!',
+    q: [['¿Qué podés hacer en el bosque?', 'Caminar y acampar una noche, aunque sea privado.', 'Nada: es todo privado.', 'Construir una cabaña.'], ['¿Qué tenés que llevarte a casa?', 'Tu basura.', 'Una piedra de recuerdo.', 'La carpa del vecino.']],
+    w: 'Hjemme kan man ikke telte overalt.' },
+  { t: 'Den syttende mai', no: ['Den syttende mai er Norges nasjonaldag.', 'Barna går i tog gjennom byen med flagg.', 'Mange har på seg bunad, en tradisjonell drakt.', 'Alle spiser is og pølser hele dagen.'],
+    es: 'El 17 de mayo es el día nacional de Noruega. Los chicos desfilan por el pueblo con banderas. Muchos se ponen el «bunad», un traje tradicional. Todos comen helado y salchichas todo el día.',
+    q: [['¿Qué se celebra el 17 de mayo?', 'El día nacional de Noruega.', 'La Navidad.', 'El fin de las clases.'], ['¿Qué come todo el mundo?', 'Helado y salchichas.', 'Salmón y papas.', 'Torta de zanahoria.']],
+    w: 'Vår nasjonaldag er i mai også.' },
+  { t: 'Matpakka', no: ['Mange nordmenn tar med matpakke på jobb og skole.', 'Det er ofte to eller tre brødskiver.', 'På brødet har de ost, leverpostei eller brunost.', 'Matpakka er pakket inn i matpapir.'],
+    es: 'Muchos noruegos llevan vianda al trabajo y a la escuela. Suelen ser dos o tres rodajas de pan, con queso, paté de hígado o queso marrón. La vianda va envuelta en papel para alimentos.',
+    q: [['¿Qué es la «matpakke»?', 'Una vianda con pan que llevan al trabajo o la escuela.', 'Un restaurante barato.', 'Un paquete del correo.'], ['¿Qué ponen arriba del pan?', 'Queso, paté o queso marrón.', 'Dulce de leche.', 'Carne asada.']],
+    w: 'Jeg spiser ofte varm mat til lunsj.' },
+  { t: 'Mørketida', no: ['Om vinteren er det mørkt nesten hele dagen i Nord-Norge.', 'Det heter mørketid.', 'Mange tenner stearinlys og koser seg inne.', 'Når du går ute, er det viktig å bruke refleks.'],
+    es: 'En invierno, en el norte de Noruega, está oscuro casi todo el día. Se llama «mørketid» (época oscura). Muchos prenden velas y se quedan cómodos adentro. Si caminás afuera, es importante usar reflectante.',
+    q: [['¿Qué es la «mørketid»?', 'La época del invierno en que casi no hay luz.', 'Un chocolate oscuro.', 'La hora de dormir de los chicos.'], ['¿Qué es importante al caminar afuera?', 'Usar reflectante.', 'Llevar paraguas.', 'Caminar rápido.']],
+    w: 'Hjemme er det lyst om vinteren.' },
+  { t: 'Hytta', no: ['Mange nordmenn har en hytte på fjellet eller ved sjøen.', 'På hytta er det ofte ikke strøm eller vann i springen.', 'Likevel drar folk dit i helgene og i ferien.', 'De går på ski, fisker og slapper av.'],
+    es: 'Muchos noruegos tienen una cabaña («hytte») en la montaña o junto al mar. Muchas veces no tiene luz eléctrica ni agua de canilla. Igual van los fines de semana y en vacaciones: esquían, pescan y descansan.',
+    q: [['¿Qué es una «hytte»?', 'Una cabaña en la montaña o junto al mar.', 'Un hotel de lujo.', 'Un barco de pesca.'], ['¿Qué suele faltar en la hytte?', 'Luz eléctrica o agua de canilla.', 'Camas.', 'Ventanas.']],
+    w: 'Vi drar ofte til stranda i ferien.' }
+];
+/* feria de cosas usadas en el parque (sábados) */
+const LOPPE = [
+  { no: 'en lusekofte', es: 'un pulóver noruego tejido (lusekofte)', e: '🧶', p: 250 },
+  { no: 'et par ski', es: 'un par de esquís', e: '🎿', p: 400 },
+  { no: 'en gammel radio', es: 'una radio vieja', e: '📻', p: 150 },
+  { no: 'en kokebok', es: 'un libro de recetas noruegas', e: '📕', p: 80 },
+  { no: 'ei kaffekanne av kobber', es: 'una cafetera de cobre', e: '☕', p: 120 },
+  { no: 'en spark', es: 'un trineo-silla para empujar sobre la nieve (spark)', e: '🛷', p: 300 }
+];
+
+return { DAYS, DAYS_ES, PLACES, NPCS, MENU, MODS, CUSTOMERS, CAFE_TALK, BOSS_TASKS, BOSS_ICONS, SECTIONS, PRODUCTS, ACTIONS, RECIPES, SNACKS, JOBS, NEWS, WEATHER, TALK, PTALK, BOKER, LOPPE };
 })();

@@ -30,7 +30,7 @@ const DEF = {
   job: null, apps: {}, fridge: { kaffepose: 1, smor: 1 }, rel: {}, met: {}, contacts: { P: 1, lege: 1, leif: 1 },
   msgs: {}, unread: {}, pend: {}, appts: [], sched: [], bills: [], mail: [], tx: [], fired: {}, flags: {},
   req: null, log: { day: 1, did: [] }, talked: {}, used: {}, dinner: {}, shiftLog: {}, excused: {}, perf: [], shifts: 0,
-  xp: 0, phr: {}, miss: [], sound: true, slow: false, ptopic: 0, sick: null
+  xp: 0, phr: {}, miss: [], sound: true, slow: false, ptopic: 0, sick: null, ev: {}, evDay: null, books: []
 };
 let S = JSON.parse(JSON.stringify(DEF));
 try { const raw = localStorage.getItem(KEY); if (raw) S = Object.assign(S, JSON.parse(raw)); } catch (e) {}
@@ -254,6 +254,7 @@ function newDay() {
   if (w < 5) { sched(at(S.day, 720), 'pLunch'); sched(at(S.day, 980), 'pHome'); }
   if (w === 5) sched(at(S.day, 600), 'pWeekend');
   sched(at(S.day, 1260), 'dinnerCheck');
+  if (!S.flags.pakke && S.day >= 5) sched(at(S.day, rnd(600, 900)), 'pakke');
   for (const k of ['kari', 'jonas', 'ahmed']) if (S.met[k] && seed(S.day * 7 + k.length) < 0.3) sched(at(S.day, rnd(600, 1200)), 'npcText', k);
   for (const b of S.bills) if (!b.paid && !b.late && S.day > b.due) {
     b.late = true; b.amount += 35;
@@ -340,6 +341,12 @@ const SCHED = {
     msg('P', 'Vi glemte middagen i dag… Jeg lager noen brødskiver til oss 🥪', 'Hoy nos olvidamos de la cena… Hago unos sándwiches para los dos.');
     if (FRIDGE_HAS('brod')) { S.fridge.brod--; S.food = clamp(S.food + 15); }
   },
+  pakke() {
+    if (S.flags.pakke) return;
+    if (S.place === 'hjem' && !dlgOpen) { S.flags.pakke = 'dør'; toast('🔔 ¡Tocan el timbre!'); sfx('msg'); render(); }
+    else hentelapp();
+  },
+  kariKake() { msg('kari', 'Takk for eggene! Kaka ble kjempegod. Jeg har satt et stykke utenfor døra di 🍰', '¡Gracias por los huevos! La torta salió riquísima. Te dejé un pedazo en la puerta.'); S.flags.kake = 1; },
   bill1() {
     addMail({ from: 'Lysvik Energi', bill: true, no: 'FAKTURA – Lysvik Energi\nStrøm for november: 642,00 kr\nForfallsdato: ' + D.DAYS[wd(S.day + 6)] + ' ' + (S.day + 6) + '.\nBetal i nettbanken før forfallsdato.', es: 'FACTURA de la luz de noviembre: 642 kr. Vence el ' + D.DAYS_ES[wd(S.day + 6)] + ' (día ' + (S.day + 6) + '). Pagá por home banking antes del vencimiento.' });
     addBill({ from: 'Lysvik Energi', no: 'Strøm november', amount: 642, due: S.day + 6 });
@@ -885,7 +892,9 @@ async function shift(sh) {
     { w: { es: 'Practicalo: «Perdón, ¿podés repetir?»', acc: ['unnskyld kan du gjenta', 'unnskyld kan du gjenta det'], kw: [['unnskyld'], ['gjenta']], model: 'Unnskyld, kan du gjenta?' } },
     { fx: () => { S.met.ahmed = true; S.contacts.ahmed = 1; } });
   const bossAt = new Set(sampleN([...Array(nCust).keys()].slice(1), S.lvl >= 2 ? 2 : 1));
+  const evAt = S.shifts >= 1 ? rnd(1, nCust - 1) : -1;
   for (let i = 0; i < nCust; i++) {
+    if (i === evAt) nodes.push(() => shiftEvent());
     if (bossAt.has(i)) nodes.push(() => { const b = pick(D.BOSS_TASKS); return [{ say: 'ingrid', no: b.no, es: b.es, hide: 2 }, { q: '¿Qué te pidió Ingrid?', done: '✓ ' + b.es, ch: shuffle([b.a].concat(sampleN(D.BOSS_ICONS.filter(x => x !== b.a), 3))).map(ic => ({ icon: ic, ok: ic === b.a ? 1 : 0, why: 'No era eso. Escuchá otra vez (🔊).' })) }]; });
     nodes.push(res => customer(res, cats.splice(rnd(0, cats.length - 1), 1)[0], i));
   }
@@ -1099,7 +1108,7 @@ function skyClass() { const t = S.t; return t < 540 || t >= 960 ? 'night' : t < 
 
 /* tocar una tarea te lleva al lugar y abre lo que hace falta */
 async function goDo(place, fn) {
-  if (place && S.place !== place) { await go(place); if (dlgOpen) return; }
+  if (place && S.place !== place) { await go(place, true); if (dlgOpen) return; }
   if (fn) fn();
 }
 const toThread = th => () => { openPhone('meld'); phoneTh = th; S.unread[th] = 0; drawPhone(); };
@@ -1119,6 +1128,8 @@ function goals() {
   const bill = S.bills.find(b => !b.paid);
   if (bill) G.push(['💳', 'Betal: ' + bill.no + ' (' + bill.amount + ' kr)', 'Pagalo antes del día ' + bill.due, () => openPhone('bank')]);
   if (S.t >= 960 && S.t < 1260 && !S.dinner[S.day] && partnerHome()) G.push(['🍝', 'Lag middag', 'Cociná algo para cenar con ' + S.pname, () => goDo('hjem', openCook)]);
+  if (S.flags.pakke === 'dør') G.push(['🔔', 'Åpne døra!', 'Tocan el timbre en tu casa', () => goDo('hjem', pakkeDoor)]);
+  if (S.flags.pakke === 'hent' && S.mail.every(m => m.read)) G.push(['📦', 'Hent pakken', 'Retirá tu paquete en Matbua (llevá documento)', pakkeHent]);
   if (S.mail.some(m => !m.read)) G.push(['📬', 'Sjekk postkassen', 'Tenés cartas sin leer', () => goDo('hjem', openMail)]);
   if (S.t >= 1260) G.push(['🛏️', 'Gå og legg deg', 'Ya es tarde: andá a dormir', () => goDo('hjem')]);
   return G.slice(0, 5);
@@ -1139,10 +1150,17 @@ function actions() {
     A.push({ e: '🍳', no: 'Lage mat', es: 'Cocinar una receta', fn: openCook });
     A.push({ e: '🥪', no: 'Spise noe', es: 'Comer algo rápido', fn: openEat });
     if (S.mail.some(m => !m.read)) A.push({ e: '📬', no: 'Sjekke postkassen', es: 'Revisar el buzón', fn: openMail, pri: 1 });
+    if (S.flags.pakke === 'dør') A.push({ e: '🔔', no: 'Åpne døra', es: '¡Tocan el timbre! Abrí la puerta', fn: pakkeDoor, pri: 2 });
+    if (S.flags.kake) A.push({ e: '🍰', no: 'Spise kaka fra Kari', es: 'Comer la torta que te dejó Kari', fn: () => { S.flags.kake = 0; S.food = clamp(S.food + 15); S.mood = clamp(S.mood + 5); did('spiste', 'kake fra Kari'); toast('🍰 ¡Riquísima! Kari cocina increíble.'); advance(10); render(); }, pri: 1 });
+    if (S.t >= 1080 && S.t < 1380 && !S.flags['tv' + S.day]) A.push({ e: '📺', no: 'Se på nyhetene', es: 'Mirar el noticiero (escuchar · 30 min)', fn: tv });
+    if (S.flags.mate) A.push({ e: '🧉', no: 'Lage mate', es: 'Tomar unos mates (15 min)', fn: mate });
     A.push({ e: '🛋️', no: 'Slappe av', es: 'Descansar un rato (30 min)', fn: () => { S.en = clamp(S.en + 8); S.mood = clamp(S.mood + 3); advance(30); render(); } });
     if (S.t >= 1200 || S.en < 30) A.push({ e: '🛏️', no: 'Sove', es: 'Dormir hasta mañana', fn: () => sleep(), pri: S.t >= 1290 ? 2 : 0 });
   }
   if (p === 'butikk') A.push({ e: '🛒', no: 'Handle', es: 'Hacer las compras', fn: openShop, pri: S.req ? 1 : 0 });
+  if (p === 'butikk' && S.flags.pakke === 'hent') A.push({ e: '📦', no: 'Hente pakke', es: 'Retirar tu paquete (Post i butikk)', fn: pakkeHent, pri: 1 });
+  if (p === 'bibl' && S.flags.lanekort) A.push({ e: '📖', no: 'Låne en bok', es: 'Leer un libro cortito (40 min)', fn: book });
+  if (p === 'park' && wd() === 5 && S.t >= 600 && S.t < 840) A.push({ e: '🧺', no: 'Loppemarked (lørdag 10–14)', es: 'Feria de cosas usadas: mirar y regatear', fn: loppe, pri: 1 });
   if (p === 'kafe' && npcsAt('kafe').includes('ingrid') && !(sh && S.t >= sh.f - 30 && S.t < sh.t && !S.shiftLog[S.day])) A.push({ e: '🍲', no: 'Kjøpe noe å spise', es: 'Pedir algo para comer o tomar', fn: cafeEat });
   if (p === 'kafe' && wd() === 0) A.push({ e: '🔒', no: 'Stengt på mandager', es: 'Los lunes el café está cerrado', fn: () => toast('Kafé Måken: «Stengt på mandager» = cerrado los lunes.') });
   if (p === 'bibl') {
@@ -1165,6 +1183,258 @@ async function normkafe() {
     { q: '¿Cuándo comen ribbe o pinnekjøtt?', ch: [{ es: 'En Nochebuena, el 24 de diciembre (julaften).', ok: 1 }, { es: 'El 25 de diciembre al mediodía.', ok: 0, why: '«Julaften, den tjuefjerde desember» = el 24.' }, { es: 'En Año Nuevo.', ok: 0, why: '«Jul» = Navidad.' }] }
   ] });
   S.xp += 10; S.mood = clamp(S.mood + 6); did('var', 'på norskkafé'); advance(90); save(); render();
+}
+
+/* ================= sorpresas: cosas que pasan al llegar a un lugar ================= */
+const STRANGERS = [['En turist', '🧑🏻‍🦰'], ['En dame', '👩🏼‍🦳'], ['En mann', '👨🏽'], ['En student', '🧑🏻‍🎓'], ['En gutt', '👦🏼']];
+const stranger = () => { const [n, e] = pick(STRANGERS); return { n, e }; };
+function tidOrd(m) { // 15:20 -> «ti på halv fire»
+  const hh = Math.floor(m / 60) % 12 || 12, mm = m % 60, H = HN(hh), N = HN(hh % 12 + 1);
+  return { 0: 'klokka ' + H, 5: 'fem over ' + H, 10: 'ti over ' + H, 15: 'kvart over ' + H, 20: 'ti på halv ' + N, 25: 'fem på halv ' + N, 30: 'halv ' + N,
+    35: 'fem over halv ' + N, 40: 'ti over halv ' + N, 45: 'kvart på ' + N, 50: 'ti på ' + N, 55: 'fem på ' + N }[mm];
+}
+const THANKS_W = { es: 'Respondé «de nada».', acc: ['bare hyggelig', 'ingen årsak', 'ikke noe problem', 'null problem', 'bare hyggelig ha en fin dag'], kw: [['hyggelig', 'årsak', 'problem']], model: 'Bare hyggelig!' };
+const EV = [
+  { id: 'vei', at: ['butikk', 'park', 'bibl', 'kafe'], nodes: s => { const t = pick(['legekontoret', 'biblioteket', 'Matbua', 'Kafé Måken'].filter(x => fold(x) !== fold(D.PLACES[S.place].no))); return [
+    { say: s, no: 'Unnskyld, vet du hvor ' + t + ' er?', es: 'Disculpá, ¿sabés dónde queda ' + t + '?', hide: 2 },
+    { ch: [{ no: 'Ja, gå rett fram og ta til venstre.', es: 'Sí, seguí derecho y doblá a la izquierda.', ok: 1 },
+      { no: 'Ja, det koster femti kroner.', es: 'Sí, cuesta cincuenta coronas.', ok: 0, why: '«Hvor» = dónde. Te preguntaron dónde queda, no el precio.' },
+      { no: 'Nei, jeg heter ikke det.', es: 'No, no me llamo así.', ok: 0, why: 'No te preguntó tu nombre: «vet du hvor… er?» = ¿sabés dónde está…?' }] },
+    { say: s, no: 'Tusen takk for hjelpen!', es: '¡Mil gracias por la ayuda!' },
+    { w: THANKS_W }]; } },
+  { id: 'klokka', at: ['park', 'butikk', 'bibl'], nodes: s => { const r5 = Math.round(S.t / 5) * 5 % 1440, ord = tidOrd(r5); return [
+    { say: s, no: 'Unnskyld, vet du hva klokka er? Mobilen min er tom for strøm.', es: 'Perdón, ¿sabés qué hora es? Se me quedó sin batería el celular.', hide: 2 },
+    { w: { es: 'Mirás tu reloj: son las ' + hm(r5) + '. Decilo en noruego (Den er… / Klokka er…).', model: 'Den er ' + ord + '.', check: t => {
+      const f = fold(t); if (!f) return { g: 'empty' };
+      const alt = [fold(ord).replace(/^klokka /, ''), fold(tidNo(r5)).replace(/^klokka /, '')];
+      if (r5 % 60 === 20) alt.push('tjue over ' + fold(HN(Math.floor(r5 / 60) % 12 || 12)));
+      if (r5 % 60 === 40) alt.push('tjue paa ' + fold(HN(Math.floor(r5 / 60) % 12 + 1)));
+      const digits = t.replace(/[^\d]/g, ''), want = hm(r5).replace(':', '');
+      if (alt.some(a => (' ' + f + ' ').includes(' ' + a + ' ')) || digits === want || digits === String(+want)) return { g: 'ok', fb: '¡Exacto! Son las ' + hm(r5) + '.' };
+      return { g: 'bad', fb: 'Son las ' + hm(r5) + '.', model: 'Den er ' + ord + '.' };
+    } } },
+    { say: s, no: 'Takk! Da rekker jeg bussen.', es: '¡Gracias! Entonces llego al colectivo.' }]; } },
+  { id: 'hund', at: ['park'], who: () => ({ n: 'Hundeeier', e: '👩🏻‍🦰' }), title: 'En hund!', nodes: s => [
+    { nar: '🐕 Un perro enorme y peludo viene corriendo hacia vos, moviendo la cola.' },
+    { say: s, no: 'Unnskyld! Ikke vær redd, han er snill. Han vil bare hilse.', es: '¡Perdón! No te asustes, es bueno. Solo quiere saludar.', hide: 2 },
+    { q: '¿Qué te dijo la dueña?', ch: [{ es: 'Que no tengas miedo: es bueno y solo quiere saludar.', ok: 1 }, { es: 'Que el perro muerde y que te alejes.', ok: 0, why: '«Snill» = bueno, manso. «Hilse» = saludar.' }, { es: 'Que el perro tiene hambre.', ok: 0, why: 'No dijo nada de comida.' }] },
+    { ch: [{ no: 'Så søt hund! Hva heter han?', es: '¡Qué perro lindo! ¿Cómo se llama?', ok: 1 }, { no: 'Jeg er redd for deg.', es: 'Te tengo miedo (a vos).', ok: 0, why: '«Deg» = vos: le dijiste que le tenés miedo a ELLA.' }, { no: 'Han er snill å spise.', es: 'Es bueno para comer.', ok: 0, why: '¡Uy, no! Eso no tiene sentido (y suena feo).' }] },
+    { say: s, no: 'Han heter Bamse. Han er tre år. Har du dyr selv?', es: 'Se llama Bamse. Tiene tres años. ¿Vos tenés mascotas?' },
+    { w: { es: 'Contale si tenés mascota o si te gustan los perros (Jeg har… / Jeg liker…).', acc: [], kw: [['jeg har', 'jeg liker', 'jeg elsker', 'hund', 'katt', 'dyr', 'nei', 'ja']], model: 'Nei, men jeg liker hunder veldig godt.' } },
+    { say: s, no: 'Så hyggelig! Ha en fin dag!', es: '¡Qué lindo! ¡Que tengas buen día!' }], after() { S.mood = clamp(S.mood + 6); did('møtte', 'en søt hund i parken'); } },
+  { id: 'bilde', at: ['park'], who: () => ({ n: 'Turister', e: '🧑🏻‍🤝‍🧑🏽' }), nodes: s => [
+    { say: s, no: 'Unnskyld, kan du ta et bilde av oss? Med fjorden bak oss.', es: 'Perdón, ¿nos sacás una foto? Con el fiordo atrás.', hide: 2 },
+    { ch: [{ no: 'Ja, selvfølgelig! Smil!', es: '¡Sí, claro! ¡Sonrían!', ok: 1 }, { no: 'Ja, jeg tar fjorden.', es: 'Sí, me llevo el fiordo.', ok: 0, why: 'Te pidieron que les saques una foto a ELLOS.' }, { no: 'Nei, jeg har ikke bil.', es: 'No, no tengo auto.', ok: 0, why: '«Bilde» = foto; «bil» = auto.' }] },
+    { say: s, no: 'Tusen takk! Du snakker godt norsk. Hvor kommer du fra?', es: '¡Mil gracias! Hablás bien noruego. ¿De dónde sos?' },
+    { w: { es: 'Contales de dónde sos y hace cuánto vivís en Noruega.', acc: [], kw: [['kommer fra', 'er fra', 'fra']], model: 'Jeg kommer fra Sør-Amerika. Jeg har bodd i Norge i noen uker.' } },
+    { say: s, no: 'Spennende! Lykke til i Norge!', es: '¡Qué interesante! ¡Suerte en Noruega!' }], after() { S.mood = clamp(S.mood + 5); } },
+  { id: 'lue', at: ['park', 'butikk', 'bibl'], who: () => ({ n: 'En dame', e: '👵🏽' }), nodes: s => [
+    { nar: 'En el piso ves un gorro de lana azul, todo mojado de nieve.' },
+    { say: s, no: 'Unnskyld, har du sett en blå lue? Jeg har mistet den et sted her.', es: 'Perdón, ¿viste un gorro azul? Lo perdí por acá.', hide: 2 },
+    { ch: [{ no: 'Ja! Er det denne?', es: '¡Sí! ¿Es este?', ok: 1 }, { no: 'Nei, jeg har ikke en blå bil.', es: 'No, no tengo un auto azul.', ok: 0, why: '«Lue» = gorro (de lana).' }, { no: 'Ja, jeg liker blått.', es: 'Sí, me gusta el azul.', ok: 0, why: 'Te preguntó si VISTE su gorro.' }] },
+    { say: s, no: 'Å, tusen takk! Mormoren min strikket den til meg.', es: '¡Ay, mil gracias! Me lo tejió mi abuela.' },
+    { w: THANKS_W }], after() { S.mood = clamp(S.mood + 5); } },
+  { id: 'smak', at: ['butikk'], who: () => ({ n: 'Butikkansatt', e: '🧑🏼‍🍳' }), nodes: s => [
+    { nar: 'Al lado de la entrada hay una mesita con un queso marrón cortado en fetitas.' },
+    { say: s, no: 'Hei! Vil du smake på brunost? Det er gratis i dag.', es: '¡Hola! ¿Querés probar queso marrón (brunost)? Hoy es gratis.', hide: 2 },
+    { ch: [
+      { no: 'Ja takk, gjerne!', es: '¡Sí, gracias, con gusto!', ok: 1, then: [
+        { nar: 'Es dulce, un poco como el dulce de leche… pero es queso. Raro y rico.', fx: () => { S.food = clamp(S.food + 3); } },
+        { say: s, no: 'Hva synes du?', es: '¿Qué te parece?' },
+        { w: { es: 'Decí qué te parece (Den er god / søt / rar…).', acc: ['den er god', 'den er søt', 'den er veldig god', 'den er rar men god'], kw: [['god', 'godt', 'søt', 'rar', 'deilig', 'nydelig', 'liker', 'smaker', 'spesiell']], model: 'Den er søt! Litt rar, men god.' } },
+        { say: s, no: 'Haha, de fleste utlendinger sier det! Den er fin på vafler.', es: '¡Jaja, casi todos los extranjeros dicen eso! Queda rica en waffles.' }] },
+      { no: 'Nei takk, jeg er mett.', es: 'No, gracias, estoy lleno/a.', ok: 1 },
+      { no: 'Ja, jeg er brunost.', es: 'Sí, soy queso marrón.', ok: 0, why: 'Jaja. Para aceptar: «Ja takk, gjerne!»' }] }] },
+  { id: 'egg', at: ['hjem'], gap: 8, when: () => S.met.kari && npcsAt('hjem').includes('kari'), who: () => D.NPCS.kari, title: 'Kari', nodes: s => [
+    { nar: 'Tocan la puerta. Es Kari, con delantal y harina en la nariz.' },
+    { say: 'kari', no: 'Hei! Jeg baker kake til barnebarna, men jeg har ikke nok egg. Kan jeg låne to egg av deg?', es: '¡Hola! Estoy haciendo una torta para mis nietos, pero no me alcanzan los huevos. ¿Me prestás dos?', hide: 2 },
+    { q: FRIDGE_HAS('egg') ? 'Tenés huevos en la heladera.' : 'No tenés huevos en la heladera…', ch: FRIDGE_HAS('egg')
+      ? [{ no: 'Ja, selvfølgelig! Vent litt.', es: '¡Sí, claro! Esperá un momento.', ok: 1, fx: () => { rel('kari', 8); sched(abs() + 180, 'kariKake'); } }, { no: 'Ja, du kan låne meg.', es: 'Sí, podés prestarme a mí.', ok: 0, why: 'Ella te pide huevos a vos: «Ja, selvfølgelig!» alcanza.' }]
+      : [{ no: 'Beklager, jeg har ingen egg i dag.', es: 'Perdón, hoy no tengo huevos.', ok: 1 }, { no: 'Ja, her er to egg.', es: 'Sí, acá tenés dos huevos.', ok: 0, why: '¡No tenés huevos! Mirá la heladera.' }] },
+    { say: 'kari', no: FRIDGE_HAS('egg') ? 'Du er en engel! Tusen takk.' : 'Ingen fare, jeg spør i tredje etasje.', es: FRIDGE_HAS('egg') ? '¡Sos un ángel! Mil gracias.' : 'No pasa nada, le pregunto al del tercero.' }] },
+  { id: 'vask', at: ['hjem'], gap: 5, when: () => partnerHome() && S.t >= 990 && S.t < 1260, who: () => P(), title: () => S.pname, nodes: s => [
+    { say: 'P', no: 'Leiligheten er så rotete… Skal vi lage en vaskeliste? Hva vil du gjøre: støvsuge eller vaske badet?', es: 'El depto está tan desordenado… ¿Hacemos una lista de limpieza? ¿Qué querés hacer: pasar la aspiradora o limpiar el baño?', hide: 2 },
+    { ch: [{ no: 'Jeg kan støvsuge.', es: 'Yo paso la aspiradora.', ok: 1 }, { no: 'Jeg vasker badet.', es: 'Yo limpio el baño.', ok: 1 }, { no: 'Jeg vil vaske støvsugeren.', es: 'Quiero lavar la aspiradora.', ok: 0, why: '«Støvsuge» = pasar la aspiradora; «støvsugeren» = la aspiradora.' }] },
+    { say: 'P', no: 'Greit! Da tar jeg oppvasken og søpla.', es: '¡Bueno! Entonces yo lavo los platos y saco la basura.' },
+    { w: { es: 'Cerrá el trato («¡Trato hecho!»).', acc: ['avtale', 'det er en avtale', 'greit', 'ok avtale', 'supert', 'flott'], kw: [['avtale', 'greit', 'ok', 'supert', 'flott', 'bra']], model: 'Avtale!' } }],
+    min: 45, after() { rel('P', 4); S.mood = clamp(S.mood + 3); did('vasket', 'leiligheten'); } },
+  { id: 'lanekort', at: ['bibl'], once: 1, must: () => !S.flags.lanekort, who: () => ({ n: 'Bibliotekaren', e: '👩🏽‍🦱' }), nodes: s => [
+    { say: s, no: 'Hei! Er du ny her? Vil du ha et lånekort? Det er gratis.', es: '¡Hola! ¿Sos nuevo/a? ¿Querés un carnet de la biblioteca? Es gratis.', hide: 2 },
+    { ch: [{ no: 'Ja, gjerne! Hva trenger du?', es: '¡Sí, con gusto! ¿Qué necesitás?', ok: 1 }, { no: 'Nei, jeg har ikke penger.', es: 'No, no tengo plata.', ok: 0, why: 'Dijo que es gratis («gratis»).' }] },
+    { say: s, no: 'Bare navnet og adressen din.', es: 'Solo tu nombre y tu dirección.' },
+    { w: { es: 'Decí tu nombre y tu dirección (vivís en Fjordveien 12).', model: 'Jeg heter ' + S.name + ', og jeg bor i Fjordveien 12.', check: t => {
+      const f = fold(t); if (!f) return { g: 'empty' };
+      if (f.includes('fjordveien') && (f.includes('12') || f.includes('tolv'))) return { g: 'ok', fb: '¡Listo, anotado!' };
+      return { g: 'bad', fb: 'Te faltó la dirección: Fjordveien 12.', model: 'Jeg heter ' + S.name + ', og jeg bor i Fjordveien 12.' };
+    } } },
+    { say: s, no: 'Takk! Her er lånekortet ditt. Du kan låne bøker i tre uker.', es: '¡Gracias! Acá tenés tu carnet. Podés llevarte libros por tres semanas.', hide: 2 },
+    { q: '¿Por cuánto tiempo te prestan los libros?', ch: [{ es: 'Tres semanas.', ok: 1 }, { es: 'Tres días.', ok: 0, why: '«Uker» = semanas; «dager» = días.' }, { es: 'Tres meses.', ok: 0, why: '«Uker» = semanas; «måneder» = meses.' }] }],
+    after() { S.flags.lanekort = 1; setTimeout(() => toast('📚 Ahora podés sacar libros: «Låne en bok».'), 400); } }
+];
+async function maybeEvent(p) {
+  if (dlgOpen || apptNow().length) return;
+  if (S.evDay && S.evDay.d === S.day && S.evDay.n >= 2) return;
+  const sh = todayShift(); if (p === 'kafe' && sh && !S.shiftLog[S.day] && S.t >= sh.f - 90) return;
+  const pool = EV.filter(e => e.at.includes(p) && (!e.once || !S.ev[e.id]) && (S.ev[e.id] == null || S.day - S.ev[e.id] >= (e.gap || 6)) && (!e.when || e.when()));
+  const must = pool.find(e => e.must && e.must());
+  if (!pool.length || (!must && Math.random() > 0.4)) return;
+  const e = must || pick(pool);
+  S.ev[e.id] = S.day; S.evDay = { d: S.day, n: (S.evDay && S.evDay.d === S.day ? S.evDay.n : 0) + 1 };
+  const who = e.who ? e.who() : stranger();
+  const r = await dialog({ title: (typeof e.title === 'function' ? e.title() : e.title) || who.n, sub: 'algo que pasa en ' + D.PLACES[p].no, e: who.e, nodes: e.nodes(who) });
+  if (e.after) e.after(r);
+  S.xp += 4; advance(e.min || 10); save(); render();
+}
+
+/* ---------- el paquete de tu familia ---------- */
+function hentelapp() {
+  S.flags.pakke = 'hent';
+  addMail({ from: 'Posten', no: 'HENTELAPP\nVi har prøvd å levere en pakke til deg, men du var ikke hjemme.\nHent pakken på Matbua (Post i butikk) innen 14 dager.\nTa med gyldig legitimasjon.\nHentekode: 4471', es: 'AVISO DE RETIRO: intentamos entregarte un paquete, pero no estabas. Retiralo en Matbua (el correo dentro del súper) dentro de 14 días. Llevá un documento válido. Código de retiro: 4471.' });
+}
+const PAKKE_OPEN = [
+  { nar: '📦 Abrís la caja: ¡es de tu familia! Adentro hay yerba, un frasco de dulce de leche y una carta: «Te extrañamos. ¡Convidales mate a los noruegos!»' },
+  { fx: () => { S.flags.pakke = 'done'; S.flags.mate = 1; S.mood = clamp(S.mood + 15); did('fikk', 'en pakke hjemmefra'); } }
+];
+async function pakkeDoor() {
+  const bud = { n: 'Postbudet', e: '🧑🏽‍✈️' };
+  await dialog({ title: 'Det ringer på', sub: 'Tocan el timbre', e: '🔔', nodes: [
+    { say: bud, no: 'Hei! Jeg har en pakke til ' + S.name + '. Er det deg?', es: '¡Hola! Tengo un paquete para ' + S.name + '. ¿Sos vos?', hide: 2 },
+    { ch: [{ no: 'Ja, det er meg.', es: 'Sí, soy yo.', ok: 1 }, { no: 'Ja, jeg er en pakke.', es: 'Sí, soy un paquete.', ok: 0, why: 'Jaja. «Det er meg» = soy yo.' }] },
+    { say: bud, no: 'Fint. Kan du signere her, takk?', es: 'Bien. ¿Firmás acá, por favor?' },
+    { ch: [{ no: 'Ja, selvfølgelig.', es: 'Sí, claro.', ok: 1 }, { no: 'Nei, jeg kan ikke skrive.', es: 'No, no sé escribir.', ok: 0, why: '¡Sí que sabés! «Signere» = firmar.' }] },
+    { say: bud, no: 'Takk! Ha en fin dag.', es: '¡Gracias! Que tengas buen día.' }].concat(PAKKE_OPEN) });
+  advance(10); save(); render();
+}
+async function pakkeHent() {
+  if (dlgOpen || S.flags.pakke !== 'hent') return;
+  if (S.place !== 'butikk') return goDo('butikk', pakkeHent);
+  await dialog({ title: 'Post i butikk', sub: 'el mostrador del correo en Matbua', e: '📦', nodes: [
+    { say: 'kasse', no: 'Hei! Hva kan jeg hjelpe deg med?', es: '¡Hola! ¿En qué te puedo ayudar?' },
+    { w: { es: 'Decí que venís a buscar un paquete.', acc: ['jeg skal hente en pakke', 'jeg vil hente en pakke', 'jeg skal hente pakken min', 'hei jeg skal hente en pakke'], kw: [['hente', 'henter'], ['pakke', 'pakken', 'pakka']], model: 'Hei! Jeg skal hente en pakke.' } },
+    { say: 'kasse', no: 'Har du hentekoden?', es: '¿Tenés el código de retiro?' },
+    { w: { es: 'Escribí el código de retiro (está en la carta de Posten que llegó al buzón).', num: 4471, ph: '0000' } },
+    { say: 'kasse', no: 'Takk. Og så trenger jeg legitimasjon.', es: '', hide: 1 },
+    { q: '¿Qué te pide ahora?', ch: [{ es: 'Un documento de identidad (pasaporte, carnet).', ok: 1 }, { es: 'Tu dirección de mail.', ok: 0, why: '«Legitimasjon» = documento de identidad.' }, { es: 'Que pagues el envío.', ok: 0, why: 'No pidió plata: «legitimasjon» = documento.' }] },
+    { me: 'Vær så god, her er passet mitt.' },
+    { say: 'kasse', no: 'Takk! Her er pakken din.', es: '¡Gracias! Acá está tu paquete.' }].concat(PAKKE_OPEN) });
+  advance(10); save(); render();
+}
+async function mate() {
+  if (S.flags['mate' + S.day]) return toast('🧉 Ya tomaste mate hoy. ¡La yerba no es infinita!');
+  S.flags['mate' + S.day] = 1; S.mood = clamp(S.mood + 6); S.en = clamp(S.en + 6);
+  if (partnerHome() && !S.flags.mateP) {
+    S.flags.mateP = 1;
+    await dialog({ title: S.pname, sub: 'tu pareja', e: P().e, nodes: [
+      { nar: 'Calentás el agua, cebás el primero. Desde el sillón, ' + S.pname + ' mira con curiosidad.' },
+      { say: 'P', no: 'Det lukter som gress! Hva er det?', es: '¡Huele a pasto! ¿Qué es eso?' },
+      { w: { es: 'Explicale qué es el mate (Det er… / Vi drikker det…).', acc: [], kw: [['mate', 'te', 'drikk', 'drikker']], model: 'Det er mate. Vi drikker det hjemme hver dag.' } },
+      { say: 'P', no: 'Spennende! Kan jeg smake?', es: '¡Qué interesante! ¿Puedo probar?' },
+      { ch: [{ no: 'Ja, vær så god! Men forsiktig, det er varmt.', es: '¡Sí, tomá! Pero cuidado, está caliente.', ok: 1 }, { no: 'Ja, du er varm.', es: 'Sí, vos estás caliente.', ok: 0, why: '¡Ojo! Le dijiste algo muy distinto. «Det er varmt» = está caliente (el mate).' }] },
+      { say: 'P', no: 'Hmm… bittert! Men jeg liker det, tror jeg.', es: 'Mmm… ¡amargo! Pero creo que me gusta.' }] });
+    rel('P', 4);
+  } else toast('🧉 Unos mates mirando la nieve por la ventana. Como en casa.');
+  advance(15); save(); render();
+}
+
+/* ---------- tele, libros y feria ---------- */
+const WNO = { snø: 'snø', sol: 'sol, men kaldt', skyet: 'overskyet', vind: 'mye vind', sludd: 'sludd' };
+const tempNo = t => t < 0 ? 'minus ' + numNo(-t) : t === 0 ? 'null' : numNo(t);
+async function tv() {
+  if (S.flags['tv' + S.day]) return toast('📺 Ya viste el noticiero hoy.');
+  S.flags['tv' + S.day] = 1;
+  const nyhet = pick(D.NEWS), other = sampleN(D.NEWS.filter(n => n !== nyhet), 2), W = weather(S.day + 1);
+  const anchor = { n: 'Nyhetsoppleseren', e: '📺' }, met = { n: 'Meteorologen', e: '🧑🏼‍💼' };
+  const r = await dialog({ title: 'Nyhetene kl. 19', sub: 'el noticiero en la tele', e: '📺', nodes: [
+    { nar: 'Te acomodás en el sillón y prendés la tele.' },
+    { say: anchor, no: 'God kveld. Dette er nyhetene. ' + nyhet[0] + '.', es: nyhet[1] + '.', hide: 2 },
+    { q: '¿De qué habló la noticia?', ch: [{ es: nyhet[1], ok: 1 }].concat(other.map(o => ({ es: o[1], ok: 0, why: 'No era esa. Escuchala otra vez (🔊).' }))) },
+    { say: met, no: 'Og så været. I morgen blir det ' + WNO[W.k] + ' i Lysvik, og temperaturen blir ' + tempNo(W.temp) + ' grader.', es: 'Y ahora el clima: mañana en Lysvik ' + W.es + ', con ' + W.temp + ' grados.', hide: 2 },
+    { q: '¿Cómo va a estar el tiempo mañana?', done: '✓ Mañana: ' + W.es, ch: D.WEATHER.map(x => ({ icon: x.e, ok: x.k === W.k ? 1 : 0, why: 'No. Escuchá otra vez el pronóstico (🔊).' })) },
+    { w: { es: W.temp < 0 ? '¿Cuántos grados bajo cero va a hacer? (escribilo en números)' : '¿Cuántos grados va a hacer? (en números)', num: Math.abs(W.temp), ph: 'grader' } },
+    partnerHome() ? { say: 'P', no: W.k === 'snø' ? 'Mer snø! Da må vi ta på ullsokker i morgen.' : W.k === 'vind' ? 'Uff, mye vind. Husk lua i morgen!' : 'Ok, det høres greit ut.', es: W.k === 'snø' ? '¡Más nieve! Mañana hay que ponerse medias de lana.' : W.k === 'vind' ? 'Uf, mucho viento. ¡Mañana acordate del gorro!' : 'Bueno, suena bien.' } : null] });
+  S.xp += 5; S.mood = clamp(S.mood + 3); did('så', 'på nyhetene'); advance(30); save(); render();
+}
+async function book() {
+  if (S.flags['bok' + S.day]) return toast('📖 Ya leíste hoy. Mañana podés sacar otro.');
+  const left = D.BOKER.filter(b => !S.books.includes(b.t)); const b = left.length ? left[0] : pick(D.BOKER);
+  S.flags['bok' + S.day] = 1; if (!S.books.includes(b.t)) S.books.push(b.t);
+  const bk = { n: '«' + b.t + '»', e: '📖' };
+  await dialog({ title: b.t, sub: 'un libro cortito de la biblioteca', e: '📖', nodes: [
+    { nar: 'Elegís un libro fino de la sección «Lettlest» (lectura fácil) y te sentás junto a la ventana.' },
+    ...b.no.map((line, i) => ({ say: bk, no: line, es: i === b.no.length - 1 ? b.es : '' })),
+    ...b.q.map(([q, ok, ...bad]) => ({ q, ch: [{ es: ok, ok: 1 }].concat(bad.map(x => ({ es: x, ok: 0, why: 'Releé el texto: la respuesta está ahí.' }))) })),
+    { w: { es: 'Escribí una frase sobre cómo es esto en tu país.', acc: [], kw: [['er', 'har', 'vi', 'det', 'man', 'jeg', 'ikke']], model: b.w } }] });
+  S.xp += 8; S.mood = clamp(S.mood + 4); did('leste', 'en bok på biblioteket'); advance(40); save(); render();
+}
+async function loppe() {
+  if (S.flags['loppe' + S.day]) return toast('🧺 Ya recorriste la feria hoy.');
+  S.flags['loppe' + S.day] = 1;
+  const it = pick(D.LOPPE), p = it.p, low = Math.round(p * 0.6 / 10) * 10, mid = Math.round((p + low) / 2 / 10) * 10, sel = { n: 'Selgeren', e: '🧓🏼' };
+  let bought = 0;
+  await dialog({ title: 'Loppemarked', sub: 'feria de cosas usadas en el parque', e: '🧺', nodes: [
+    { nar: 'Mesas con cosas viejas, chocolate caliente en termos y gente regateando con guantes puestos. Algo te llama la atención: ' + it.e + ' ' + it.es + '.' },
+    { say: sel, no: 'Hei! Vil du kjøpe ' + it.no + '? Bare ' + numNo(p) + ' kroner!', es: '¡Hola! ¿Querés comprar ' + it.es + '? ¡Solo ' + p + ' coronas!', hide: 2 },
+    { w: { es: '¿Cuánto pide? (en números)', num: p, ph: 'kr' } },
+    { q: 'Regateá o andate.', ch: [
+      { no: 'Det er litt dyrt. Kan du ta ' + numNo(low) + '?', es: 'Es un poco caro. ¿Me lo dejás en ' + low + '?', ok: 1, then: [
+        { say: sel, no: 'Hmm… ' + numNo(mid) + ', da. Det er min siste pris.', es: 'Mmm… ' + mid + ', entonces. Es mi último precio.', hide: 2 },
+        { q: '¿Te lo llevás por ' + mid + ' kr? (tenés ' + Math.round(S.kr) + ' kr)', ch: [
+          { no: 'Greit, avtale!', es: '¡Bueno, trato hecho!', ok: 1, fx: () => { bought = mid; } },
+          { no: 'Nei takk, det er for dyrt for meg.', es: 'No, gracias, es muy caro para mí.', ok: 1 }] }] },
+      { no: 'Nei takk, jeg bare ser.', es: 'No, gracias, solo estoy mirando.', ok: 1 },
+      { no: 'Kan du ta ' + numNo(p + 50) + '?', es: '¿Me lo dejás en ' + (p + 50) + '?', ok: 0, why: '¡Le ofreciste MÁS de lo que pide! Regatear es ofrecer menos.' }] },
+    () => bought ? [{ say: sel, no: 'Takk! Kos deg med den.', es: '¡Gracias! Que lo disfrutes.' }] : [{ say: sel, no: 'Greit, ha en fin dag!', es: '¡Bueno, buen día!' }]] });
+  if (bought) { S.kr -= bought; addTx('Loppemarked', -bought); S.mood = clamp(S.mood + 8); did('kjøpte', it.no + ' på loppemarkedet'); sfx('coin'); }
+  S.xp += 5; advance(40); save(); render();
+}
+
+/* ---------- imprevistos durante el turno (uno por turno, desde el segundo) ---------- */
+const SHIFT_EV = [
+  { id: 'kald', nodes: c => [
+    { say: c, no: 'Unnskyld, men kaffen min er helt kald.', es: 'Perdón, pero mi café está completamente frío.', hide: 2 },
+    { w: { es: 'Pedí disculpas y ofrecé hacerle uno nuevo.', acc: ['beklager jeg lager en ny', 'unnskyld jeg lager en ny til deg', 'beklager jeg lager en ny til deg', 'beklager jeg henter en ny'], kw: [['unnskyld', 'beklager'], ['ny', 'nytt', 'varm']], model: 'Beklager! Jeg lager en ny til deg.' } },
+    { say: c, no: 'Takk, det var snilt av deg.', es: 'Gracias, muy amable.' }] },
+  { id: 'engelsk', nodes: c => [
+    { say: c, no: 'Oi, du har en aksent! Vil du heller snakke engelsk?', es: '¡Uy, tenés acento! ¿Preferís hablar en inglés?', hide: 2 },
+    { ch: [{ no: 'Takk, men jeg vil gjerne øve på norsk!', es: 'Gracias, pero me gustaría practicar noruego.', ok: 1 }, { no: 'Ja, jeg er engelsk.', es: 'Sí, soy inglés/a.', ok: 0, why: 'Te preguntó si preferís HABLAR inglés, no si sos inglés/a.' }, { no: 'Nei, jeg har ingen aksent.', es: 'No, no tengo acento.', ok: 0, why: 'Mmm… un poquito sí 😉. Mejor: «quiero practicar noruego».' }] },
+    { say: c, no: 'Så flott! Du snakker godt norsk, altså.', es: '¡Qué bien! La verdad es que hablás bien noruego.', fx: () => { S.mood = clamp(S.mood + 4); } }] },
+  { id: 'notter', nodes: c => [
+    { nar: 'En la vitrina hay un cartelito: «Gulrotkake – inneholder valnøtter».' },
+    { say: c, no: 'Jeg er allergisk mot nøtter. Er det nøtter i gulrotkaka?', es: 'Soy alérgico/a a los frutos secos. ¿La torta de zanahoria tiene nueces?', hide: 2 },
+    { ch: [{ no: 'Ja, dessverre. Det er valnøtter i den.', es: 'Sí, lamentablemente. Tiene nueces.', ok: 1 }, { no: 'Nei, den er helt uten nøtter.', es: 'No, no tiene nada de nueces.', ok: 0, why: '¡Peligro! El cartel dice «inneholder valnøtter» = contiene nueces.' }, { no: 'Ja, jeg er også allergisk.', es: 'Sí, yo también soy alérgico/a.', ok: 0, why: 'Te preguntó por la torta, no por vos.' }] },
+    { say: c, no: 'Takk for at du sjekket! Da tar jeg heller en skolebolle.', es: '¡Gracias por fijarte! Entonces mejor me llevo un skolebolle.' }] },
+  { id: 'veksel', nodes: c => { const a = pick(D.MENU.filter(m => m.p < 60)), b = pick(D.MENU.filter(m => m.p < 60 && m !== a)), tot = a.p + b.p; return [
+    { say: c, no: 'Hei! En ' + a.no + ' og en ' + b.no + ', takk. Jeg betaler kontant.', es: 'Un/a ' + a.no + ' y un/a ' + b.no + '. Pago en efectivo.', hide: 2 },
+    { w: { es: 'Calculá el total con el 📋 Meny (en números).', num: tot, ph: 'kr' } },
+    { say: c, no: 'Her er to hundre kroner.', es: 'Acá tenés doscientas coronas.' },
+    { w: { es: 'Calculá el vuelto (vekslepenger): 200 − ' + tot + '.', num: 200 - tot, ph: 'kr' } },
+    { me: 'Her er ' + numNo(200 - tot) + ' kroner tilbake.' },
+    { say: c, no: 'Takk! Det er ikke så mange som betaler kontant lenger, hehe.', es: '¡Gracias! Ya casi nadie paga en efectivo, jeje.' }]; } },
+  { id: 'telefon', who: { n: 'I telefonen', e: '☎️' }, nodes: c => [
+    { nar: '☎️ Suena el teléfono del café. Ingrid está ocupada: atendés vos.' },
+    { say: c, no: 'Hei, er det Kafé Måken? Har dere åpent på mandag?', es: 'Hola, ¿es el Kafé Måken? ¿Abren el lunes?', hide: 2 },
+    { ch: [{ no: 'Nei, dessverre. Vi har stengt på mandager.', es: 'No, lamentablemente. Los lunes está cerrado.', ok: 1 }, { no: 'Ja, vi har åpent hele mandagen.', es: 'Sí, abrimos todo el lunes.', ok: 0, why: 'Mirá el cartel: abre de martes a domingo.' }, { no: 'Nei, jeg jobber ikke på mandag.', es: 'No, yo no trabajo el lunes.', ok: 0, why: 'Preguntó por el café, no por vos.' }] },
+    { say: c, no: 'Ok. Når åpner dere på tirsdag, da?', es: 'Bueno. ¿Y a qué hora abren el martes?' },
+    { w: { es: 'Decile a qué hora abren (a las 8).', acc: ['vi åpner klokka åtte', 'klokka åtte', 'vi åpner klokken åtte', 'vi åpner klokka 8'], kw: [['åtte', '8']], model: 'Vi åpner klokka åtte.' } },
+    { say: c, no: 'Supert, takk! Ha det.', es: '¡Genial, gracias! Chau.' }] },
+  { id: 'maskin', nodes: c => [
+    { say: 'ingrid', no: 'Å nei! Kaffemaskinen virker ikke. Vi har bare te og kakao en stund.', es: '', hide: 1 },
+    { q: '¿Qué pasó?', ch: [{ es: 'Se rompió la máquina de café: por un rato solo hay té y chocolate.', ok: 1 }, { es: 'Se terminó el té.', ok: 0, why: '«Kaffemaskinen virker ikke» = la máquina de café no anda.' }, { es: 'Ingrid se va a su casa.', ok: 0, why: 'No. «En stund» = un rato.' }] },
+    { say: c, no: 'Hei! En cappuccino, takk.', es: '¡Hola! Un cappuccino, por favor.' },
+    { w: { es: 'Explicale que la máquina no anda y ofrecé té o chocolate.', acc: [], kw: [['beklager', 'unnskyld', 'dessverre', 'virker ikke', 'ødelagt'], ['te', 'kakao']], model: 'Beklager, kaffemaskinen virker ikke. Vil du ha te eller kakao?' } },
+    { say: c, no: 'Ok, da tar jeg en kakao.', es: 'Bueno, entonces una chocolatada.' }] },
+  { id: 'barn', who: { n: 'Ella (6 år)', e: '👧🏼' }, nodes: c => [
+    { nar: 'Una nena se trepa a la banqueta del mostrador mientras la mamá paga.' },
+    { say: c, no: 'Hvorfor snakker du så rart?', es: '¿Por qué hablás tan raro?', hide: 2 },
+    { ch: [{ no: 'Fordi jeg kommer fra et annet land. Jeg lærer norsk!', es: 'Porque vengo de otro país. ¡Estoy aprendiendo noruego!', ok: 1 }, { no: 'Fordi jeg er seks år.', es: 'Porque tengo seis años.', ok: 0, why: 'La que tiene seis años es ella 😄' }, { no: 'Jeg snakker ikke.', es: 'Yo no hablo.', ok: 0, why: 'Le estás hablando… Explicale que venís de otro país.' }] },
+    { say: c, no: 'Kult! Da kan jeg lære deg et ord: «snøfnugg». Det betyr når snøen faller, sånn ❄️', es: '¡Qué bueno! Entonces te enseño una palabra: «snøfnugg» = copo de nieve.' }] }
+];
+function shiftEvent() {
+  const seen = S.ev.shift || [];
+  let pool = SHIFT_EV.filter(e => !seen.includes(e.id)); if (!pool.length) { S.ev.shift = []; pool = SHIFT_EV; }
+  const e = pick(pool); S.ev.shift = (S.ev.shift || []).concat(e.id);
+  const [n, em] = pick(D.CUSTOMERS);
+  return e.nodes(e.who || { n, e: em });
 }
 function openMail() {
   const L = S.mail.filter(m => !m.read);
@@ -1215,15 +1485,17 @@ function openMap() {
     h('p', { class: 'small center' }, 'Las caritas muestran quién está en cada lugar ahora.'));
   M.classList.remove('hidden');
 }
-async function go(k) {
+async function go(k, noEv) {
   $('#map').classList.add('hidden');
   if (k === S.place) return;
+  if (S.place === 'hjem' && S.flags.pakke === 'dør') { hentelapp(); toast('📦 Te fuiste sin abrir: el correo dejó un aviso en el buzón.'); }
   const m = walkMin(S.place, k);
   S.place = k; advance(m); S.en = clamp(S.en - 1);
   render(); save();
   // encuentros automáticos con vecinos que todavía no conocés
   const ppl = npcsAt(k).filter(x => x !== 'P' && !S.met[x] && INTRO[x] && x !== 'ingrid');
   if (ppl.length && !dlgOpen) { await wait(350); talk(ppl[0]); }
+  else if (!dlgOpen && !noEv) { await wait(350); maybeEvent(k); }
 }
 
 /* ---------- teléfono ---------- */
@@ -1404,5 +1676,5 @@ function boot() {
 document.addEventListener('click', unlockVoice, { once: true });
 boot();
 cloudInit();
-window.__nl = { setSample(f) { sampleFn = f; }, get S() { return S; }, set S(v) { S = v; }, advance, render, talk, shift, todayShift, checkWrite, parseOrder, orderText, apply, sleep, openShop, cook, go, abs, at, save, tick, D, npcsAt, CALLS, call, interview: () => interview(S.appts.find(a => a.k === 'intervju')) };
+window.__nl = { setSample(f) { sampleFn = f; }, get S() { return S; }, set S(v) { S = v; }, advance, render, talk, shift, todayShift, checkWrite, parseOrder, orderText, apply, sleep, openShop, cook, go, abs, at, save, tick, D, npcsAt, CALLS, call, EV, maybeEvent, tv, book, loppe, mate, pakkeDoor, pakkeHent, shiftEvent, tidOrd, interview: () => interview(S.appts.find(a => a.k === 'intervju')) };
 })();
